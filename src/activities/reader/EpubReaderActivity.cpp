@@ -36,6 +36,7 @@
 #include "DictionaryWordSelectActivity.h"
 #include "EpubReaderBookmarksActivity.h"
 #include "EpubReaderChapterSelectionActivity.h"
+#include "EpubSearchActivity.h"
 #include "EpubReaderClippingListActivity.h"
 #include "EpubReaderFootnoteSelectActivity.h"
 #include "EpubReaderPercentSelectionActivity.h"
@@ -1322,6 +1323,31 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
             section.reset();
             requestUpdate();
           });
+      break;
+    }
+    case EpubReaderMenuActivity::MenuAction::SEARCH_TEXT: {
+      {
+        RenderLock lock;
+        if(section){
+          rememberCurrentContentOffset();
+          cachedSpineIndex=currentSpineIndex;
+          cachedChapterTotalPageCount=section->pageCount;
+          nextPageNumber=section->currentPage;
+        }
+        section.reset();
+      }
+      startActivityForResult(std::make_unique<EpubSearchActivity>(renderer,mappedInput,epub),
+        [this](const ActivityResult& result){
+          if(result.isCancelled){requestUpdate();return;}
+          const auto& hit=std::get<ChapterResult>(result.data);
+          RenderLock lock;
+          clearDeferredReposition();
+          currentSpineIndex=hit.spineIndex;
+          pendingAnchor=hit.anchor;
+          nextPageNumber=0;
+          section.reset();
+          requestUpdate();
+        });
       break;
     }
     case EpubReaderMenuActivity::MenuAction::FOOTNOTES: {

@@ -3,6 +3,7 @@ add_executable(ReaderSessionTest
   ProgressRecoveryTest.cpp
   PocketModelsTest.cpp
   BibleSearchTest.cpp
+  BookSearchMatcherTest.cpp
   ${REPO_ROOT}/src/activities/reader/ReaderSession.cpp
 )
 

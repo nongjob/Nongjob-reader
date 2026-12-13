@@ -58,3 +58,13 @@ search. Bible search supports the existing SD text and generated verses.txt,
 64 KiB per action, bounded record buffer, and bilingual previews. No direct
 EPUB verse jump, native notes/favorites, or whole-book EPUB search yet.
 Added LibraryTextTest to CI plus two BibleSearch tests and generator test.
+
+## Streaming EPUB search
+Reader menu/More > Search book uses the shared Thai/English search keyboard,
+then scans XML text one spine at a time with a fixed-size streaming matcher.
+First match per spine, up to 24, jump to block ID where available or chapter
+start. Skips malformed/over-1 MiB spines and reports incomplete results.
+No persistent whole-book index; ASCII case/whitespace folded, Thai exact.
+No cross-paragraph matching or full CSS visibility analysis. On-device
+memory, responsiveness and navigation must still be tested. Reuse the
+concurrent commit's Bible search and Thai library search instead of duplicating.
