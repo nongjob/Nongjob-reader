@@ -4,6 +4,8 @@
 #include <ArduinoJson.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
+#include <HalDisplay.h>
+#include <I18n.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <WiFi.h>
@@ -17,11 +19,17 @@
 #include "CrossPointSettings.h"
 #include "activities/home/DailyVerseActivity.h"
 #include "fontIds.h"
+#include "components/UITheme.h"
+#include "sync/ReadingSessionLog.h"
+#include "sync/ReadingStatsModel.h"
+#include "activities/home/BiblePlanModel.h"
+#include "activities/home/PocketModels.h"
 #include "network/HttpDownloader.h"
 
 namespace smartSleep {
 namespace {
 constexpr char CONFIG[] = "/weather.json";
+constexpr char PREFS[] = "/.crosspoint/calm-dashboard-v1.json";
 constexpr char CACHE[] = "/.crosspoint/dashboard-weather.json";
 constexpr char ATTEMPT[] = "/.crosspoint/dashboard-weather-attempt.json";
 constexpr long REFRESH_SECONDS = 3 * 3600;
@@ -136,6 +144,76 @@ const char* description(int code) {
 }
 }  // namespace
 
+calmDashboard::Preferences loadPreferences(){
+  calmDashboard::Preferences p;
+  JsonDocument d;
+  if(readJson(PREFS,d)&&d["version"]==1&&d["mask"].is<uint16_t>()){
+    calmDashboard::Preferences q;
+    q.mask=d["mask"].as<uint16_t>();q.dark=d["dark"]|false;
+    q.buddhist=d["buddhist"]|false;q.home=d["home"]|true;
+    if(q.valid())p=q;
+  }
+  return p;
+}
+bool savePreferences(const calmDashboard::Preferences& p){
+  if(!p.valid())return false;
+  JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;
+  return writeJson(PREFS,d);
+}
+namespace {
+int dailyGoal(){
+  JsonDocument d;
+  if(!readJson("/.crosspoint/reading-goal-v1.json",d))return readingStats::defaultGoal;
+  return readingStats::validGoal(d["minutes"]|readingStats::defaultGoal);
+}
+std::string weatherLine(){
+  Location loc; Weather w;
+  if(!location(loc)||!cached(loc,w))return tr(STR_CALM_WEATHER_NONE);
+  char buf[96];
+  const auto now=utcNow();
+  snprintf(buf,sizeof(buf),"%.0f C | %s%s",w.temp,loc.name.c_str(),
+    now<w.fetched||now-w.fetched>=REFRESH_SECONDS?" *":"");
+  return buf;
+}
+std::string readingLine(){
+  const auto now=utcNow();
+  if(now<MIN_DATE)return tr(STR_POCKET_SET_CLOCK);
+  const auto stat=readingSessionLog::recentSummary(now);
+  char buf[100];snprintf(buf,sizeof(buf),"%s: %lu/%d min%s",tr(STR_READING_GOAL),
+    (unsigned long)(stat.todaySeconds/60),dailyGoal(),stat.partial?" *":"");
+  return buf;
+}
+void drawLine(GfxRenderer& renderer,int font,int x,int y,int width,const std::string& text){
+  if(width<=0)return;
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,renderer.getLineHeight(font)},font,text.c_str(),1);
+}
+}
+HomeSnapshot loadHomeSnapshot(){
+  HomeSnapshot data;data.enabled=loadPreferences().home;
+  if(!data.enabled)return data;
+  DailyVerseSource source;source.loadDaily();
+  // Home is a short preview. Full verse is accessible from Bible.
+  data.verse=source.reference();
+  if(!source.thai().empty()){data.verse+=" | ";data.verse+=source.thai();}
+  else if(!source.english().empty()){data.verse+=" | ";data.verse+=source.english();}
+  data.weather=weatherLine();data.reading=readingLine();
+  return data;
+}
+void renderHomeWidgets(GfxRenderer& renderer,const HomeSnapshot& data,int x,int y,int width,int height){
+  if(!data.enabled||width<100||height<1)return;
+  const int lh=renderer.getLineHeight(UI_10_FONT_ID);
+  const int gap=6, half=(width-gap)/2, topH=lh+12;
+  if(height<topH+lh+10)return;
+  renderer.drawRoundedRect(x,y,half,topH,1,5,true);
+  renderer.drawRoundedRect(x+half+gap,y,width-half-gap,topH,1,5,true);
+  drawLine(renderer,UI_10_FONT_ID,x+5,y+6,half-10,data.weather);
+  drawLine(renderer,UI_10_FONT_ID,x+half+gap+5,y+6,width-half-gap-10,data.reading);
+  const int by=y+topH+gap,bh=height-topH-gap;
+  if(bh>=lh+4){
+    renderer.drawRoundedRect(x,by,width,bh,1,5,true);
+    UITheme::drawCenteredWrappedText(renderer,Rect{x+8,by+3,width-16,bh-6},UI_10_FONT_ID,data.verse.c_str(),std::max(1,(bh-6)/lh));
+  }
+}
 bool beginWeatherRefresh() {
   Location loc;
   if (!location(loc)) return false;
@@ -205,98 +283,137 @@ void renderForecast(GfxRenderer& renderer,int top,int bottom) {
   const time_t now=utcNow();
   center(now<w.fetched||now-w.fetched>=REFRESH_SECONDS?"Cached | Open-Meteo":"Updated | Open-Meteo");
 }
-void render(GfxRenderer& renderer) {
+namespace {
+void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,bool preview){
+  using namespace calmDashboard;
   renderer.clearScreen();
-  const int width = renderer.getScreenWidth();
-  const int height = renderer.getScreenHeight();
-  const int pad = 16;
-  const int line = renderer.getLineHeight(UI_10_FONT_ID);
-  const int bodyLine = renderer.getLineHeight(UI_12_FONT_ID);
-  int y = pad;
-  char buf[100];
-  auto center = [&](int font, const char* text) {
-    renderer.drawCenteredText(font, y, text);
-    y += renderer.getLineHeight(font) + 3;
-  };
-  auto separator = [&]() {
-    y += 5;
-    renderer.fillRect(pad, y, width - 2 * pad, 1, true);
-    y += 9;
-  };
-  uint16_t battery = 0;
-  if (powerManager.readBatteryPercentage(battery))
-    snprintf(buf, sizeof(buf), "NONGJOB   |   Battery %u%%", static_cast<unsigned>(battery));
-  else
-    snprintf(buf, sizeof(buf), "NONGJOB   |   Battery --");
-  center(UI_10_FONT_ID, buf);
-  time_t now = utcNow();
-  struct tm local{};
-  const bool valid = now >= MIN_DATE && localtime_r(&now, &local);
-  if (valid) {
-    if (SETTINGS.clockFormat == 1) strftime(buf, sizeof(buf), "%I:%M %p", &local);
-    else strftime(buf, sizeof(buf), "%H:%M", &local);
-    center(NOTOSANS_14_FONT_ID, buf);
-    strftime(buf, sizeof(buf), "%A, %d %B %Y", &local);
-    center(UI_12_FONT_ID, buf);
-    const char* days[] = {"อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"};
-    const char* months[] = {"มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน",
-                            "กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"};
-    snprintf(buf, sizeof(buf), "%s %d %s %d", days[local.tm_wday], local.tm_mday,
-             months[local.tm_mon], local.tm_year + 2443);
-    center(UI_10_FONT_ID, buf);
-  } else {
-    center(NOTOSANS_14_FONT_ID, "--:--");
-    center(UI_10_FONT_ID, "Set date/time in Clock settings");
+  const Rect area=UITheme::getInstance().getContentArea(renderer);
+  const int pad=12,x=area.x+pad,width=area.width-2*pad;
+  const int line=renderer.getLineHeight(UI_10_FONT_ID), body=renderer.getLineHeight(UI_12_FONT_ID);
+  const int bottom=area.y+area.height-pad-line-4;
+  const int top=area.y+pad;
+  Layout layout;
+  if(!layout.make(p,top,bottom-top,line)){
+    renderer.drawCenteredText(UI_12_FONT_ID,top,tr(STR_SMART_DASHBOARD));
+    renderer.drawCenteredText(UI_10_FONT_ID,top+body+8,tr(STR_CALM_SMALL_SCREEN));
+    if(p.dark!=display.isInverted())renderer.invertScreen();
+    return;
   }
-  separator();
-  Location loc;
-  Weather w;
-  if (location(loc) && cached(loc, w)) {
-    auto names = renderer.wrappedText(UI_10_FONT_ID, loc.name.c_str(), width - 2 * pad, 1);
-    for (const auto& name : names) center(UI_10_FONT_ID, name.c_str());
-    snprintf(buf, sizeof(buf), "%.0f C  |  %s", w.temp, description(w.code));
-    center(UI_12_FONT_ID, buf);
-    for (int i = 0; i < std::min(3, w.count); ++i) {
-      const auto& d = w.days[i];
-      snprintf(buf, sizeof(buf), "%s   %.0f/%.0f C   %s   %d%%", d.date.c_str()+5,
-               d.high, d.low, description(d.code), d.rain);
-      center(UI_10_FONT_ID, buf);
-    }
-    struct tm updated{};
-    localtime_r(&w.fetched, &updated);
-    char stamp[32];
-    strftime(stamp, sizeof(stamp), "%d %b %H:%M", &updated);
-    const bool stale = !valid || now < w.fetched || now - w.fetched >= REFRESH_SECONDS;
-    snprintf(buf, sizeof(buf), "%s%s | Open-Meteo", stale ? "Cached " : "Updated ", stamp);
-    center(UI_10_FONT_ID, buf);
-  } else {
-    center(UI_12_FONT_ID, "Weather unavailable");
-    center(UI_10_FONT_ID, Storage.exists(CONFIG) ? "Waiting for Wi-Fi / valid forecast" : "Configure /weather.json on SD");
-  }
-  separator();
-  center(UI_10_FONT_ID, "DAILY BIBLE VERSE");
-  DailyVerseSource source;
-  source.loadDaily();
-  const int endY = height - pad - line - 4;
-  const auto drawWrapped = [&](int font, const std::string& text, int maxY) {
-    if (text.empty()) return;
-    const int lh = renderer.getLineHeight(font);
-    const int maxLines = std::max(0, (maxY - y) / lh);
-    if (maxLines == 0) return;
-    auto lines = renderer.wrappedText(font, text.c_str(), width - 2 * pad, maxLines);
-    for (const auto& s : lines) {
-      if (y + lh > maxY) break;
-      renderer.drawText(font, pad, y, s.c_str());
-      y += lh;
-    }
+  const time_t now=utcNow();tm local{};
+  const bool valid=now>=MIN_DATE&&localtime_r(&now,&local);
+  char buf[160];
+  auto frame=[&](Group group){
+    const auto slot=layout.slots[group];
+    if(slot.height>0)renderer.drawRoundedRect(x,slot.y,width,slot.height,1,6,true);
+    return slot;
   };
-  drawWrapped(UI_10_FONT_ID, source.reference(), endY);
-  y += 4;
-  // Keep space for both languages, even when an SD verse is unusually long.
-  const int thaiEnd = source.english().empty() ? endY : y + std::max(0, (endY - y - 5) / 2);
-  drawWrapped(UI_12_FONT_ID, source.thai(), thaiEnd);
-  y += 5;
-  drawWrapped(UI_10_FONT_ID, source.english(), endY);
-  renderer.drawCenteredText(UI_10_FONT_ID, height - pad - line, "Snapshot at sleep");
+  auto cardLine=[&](const Slot& slot,int& y,int font,const std::string& text){
+    const int lh=renderer.getLineHeight(font);
+    if(y+lh<=slot.y+slot.height-3){drawLine(renderer,font,x+8,y,width-16,text);y+=lh+2;return true;}
+    return false;
+  };
+  if(const auto slot=frame(Header);slot.height){
+    int y=slot.y+5;
+    const bool big=p.has(Clock)&&slot.height>=renderer.getLineHeight(NOTOSANS_18_FONT_ID)+line+10;
+    if(p.has(Clock)){
+      if(valid){if(SETTINGS.clockFormat==1)strftime(buf,sizeof(buf),"%I:%M %p",&local);else strftime(buf,sizeof(buf),"%H:%M",&local);}
+      else snprintf(buf,sizeof(buf),"--:--");
+      cardLine(slot,y,big?NOTOSANS_18_FONT_ID:UI_12_FONT_ID,buf);
+    }
+    std::string details;
+    if(p.has(Date)){
+      if(valid){snprintf(buf,sizeof(buf),"%02d/%02d/%d %s",local.tm_mday,local.tm_mon+1,local.tm_year+1900+(p.buddhist?543:0),p.buddhist?"BE":"CE");details=buf;}
+      else details=tr(STR_POCKET_SET_CLOCK);
+    }
+    if(p.has(Battery)){
+      uint16_t battery=0;
+      if(powerManager.readBatteryPercentage(battery))snprintf(buf,sizeof(buf),"%s %u%%",tr(STR_BATTERY),static_cast<unsigned>(battery));
+      else snprintf(buf,sizeof(buf),"%s --",tr(STR_BATTERY));
+      if(!details.empty())details+=" | ";details+=buf;
+    }
+    if(!details.empty())cardLine(slot,y,UI_10_FONT_ID,details);
+  }
+  if(const auto slot=frame(Forecast);slot.height){
+    int y=slot.y+5;
+    cardLine(slot,y,UI_10_FONT_ID,weatherLine());
+    Location loc;Weather w;
+    if(location(loc)&&cached(loc,w)){
+      for(int day=0;day<std::min(3,w.count);++day){
+        const auto& d=w.days[day];snprintf(buf,sizeof(buf),"%s  %.0f/%.0f C  %d%%",d.date.c_str()+5,d.high,d.low,d.rain);
+        if(!cardLine(slot,y,UI_10_FONT_ID,buf))break;
+      }
+    }
+  }
+  if(const auto slot=frame(Scripture);slot.height){
+    int y=slot.y+5;DailyVerseSource source;source.loadDaily();
+    cardLine(slot,y,UI_10_FONT_ID,source.reference().empty()?tr(STR_DAILY_VERSE):source.reference());
+    const int end=slot.y+slot.height-4;
+    const int remain=std::max(0,end-y);
+    auto drawBody=[&](int font,const std::string& text,int maxY){
+      const int lh=renderer.getLineHeight(font)+2;
+      const int n=std::max(0,(maxY-y)/std::max(1,lh));
+      if(!n||text.empty())return;
+      for(const auto& l:renderer.wrappedText(font,text.c_str(),width-18,n)){
+        if(y+lh>maxY)break;
+        renderer.drawText(font,x+9,y,l.c_str());y+=lh;
+      }
+    };
+    const bool bilingual=!source.thai().empty()&&!source.english().empty();
+    const int thaiEnd=bilingual&&remain>=body+line+4?y+remain/2:end;
+    drawBody(UI_12_FONT_ID,source.thai(),thaiEnd);
+    drawBody(UI_10_FONT_ID,source.english(),end);
+  }
+  if(const auto slot=frame(ReadingGoal);slot.height){
+    int y=slot.y+5;
+    const auto stat=readingSessionLog::recentSummary(now);const int goal=dailyGoal();
+    if(valid)snprintf(buf,sizeof(buf),"%s: %lu/%d min%s",tr(STR_READING_GOAL),(unsigned long)(stat.todaySeconds/60),goal,stat.partial?" *":"");
+    else snprintf(buf,sizeof(buf),"%s",tr(STR_POCKET_SET_CLOCK));
+    cardLine(slot,y,UI_10_FONT_ID,buf);
+    if(valid){
+      snprintf(buf,sizeof(buf),"%s: %u",tr(STR_READING_STREAK_RECENT),stat.streakDays);cardLine(slot,y,UI_10_FONT_ID,buf);
+      if(y+8<=slot.y+slot.height-4){
+        const int bw=width-24;renderer.drawRect(x+12,y,bw,8);
+        const int fill=std::min(bw-2,static_cast<int>((uint64_t(stat.todaySeconds)*(bw-2))/(goal*60)));
+        if(fill>0)renderer.fillRect(x+13,y+1,fill,6,true);
+      }
+    }
+  }
+  if(const auto slot=frame(Month);slot.height){
+    int y=slot.y+5;
+    if(!valid)cardLine(slot,y,UI_10_FONT_ID,tr(STR_POCKET_SET_CLOCK));
+    else{
+      snprintf(buf,sizeof(buf),"%s  %02d/%d",tr(STR_POCKET_CALENDAR),local.tm_mon+1,local.tm_year+1900+(p.buddhist?543:0));
+      cardLine(slot,y,UI_10_FONT_ID,buf);
+      const int cell=std::min((width-16)/7,(slot.y+slot.height-4-y)/7);
+      if(cell>=line){
+        const int start=x+(width-7*cell)/2;
+        const char* days[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
+        for(int j=0;j<7;++j)drawLine(renderer,UI_10_FONT_ID,start+j*cell,y,cell,days[j]);
+        y+=cell;
+        for(int day=1;day<=pocket::daysInMonth(local.tm_year+1900,local.tm_mon+1);++day){
+          const int pos=pocket::weekday(local.tm_year+1900,local.tm_mon+1,1)+day-1;
+          const int xx=start+(pos%7)*cell, yy=y+(pos/7)*cell;
+          if(day==local.tm_mday)renderer.drawRect(xx,yy,cell,cell);
+          snprintf(buf,sizeof(buf),"%d",day);drawLine(renderer,UI_10_FONT_ID,xx,yy,cell,buf);
+        }
+      }else{snprintf(buf,sizeof(buf),"%02d / %02d",local.tm_mday,local.tm_mon+1);cardLine(slot,y,UI_12_FONT_ID,buf);}
+    }
+  }
+  if(const auto slot=frame(BiblePlan);slot.height){
+    int y=slot.y+5;cardLine(slot,y,UI_10_FONT_ID,tr(STR_BIBLE_PLAN_TRACKER));
+    for(int days:biblePlan::lengths){
+      const std::string path="/.crosspoint/bible-plan"+std::to_string(days)+"-days.txt";
+      std::string raw;biblePlan::Progress progress(days);
+      if(Storage.readFileToString("DASH",path,365,raw)&&progress.load(raw))
+        snprintf(buf,sizeof(buf),"%d: %d/%d",days,progress.count(),days);
+      else snprintf(buf,sizeof(buf),"%d: --",days);
+      if(!cardLine(slot,y,UI_10_FONT_ID,buf))break;
+    }
+  }
+  drawLine(renderer,UI_10_FONT_ID,x,bottom+4,width,preview?tr(STR_CALM_PREVIEW_BACK):tr(STR_CALM_SNAPSHOT));
+  if(p.dark!=display.isInverted())renderer.invertScreen();
 }
-}  // namespace smartSleep
+} // namespace
+void render(GfxRenderer& renderer){renderDashboard(renderer,loadPreferences(),false);}
+void renderPreview(GfxRenderer& renderer,const calmDashboard::Preferences& p){renderDashboard(renderer,p,true);}
+} // namespace smartSleep

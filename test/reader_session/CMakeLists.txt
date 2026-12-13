@@ -6,6 +6,7 @@ add_executable(ReaderSessionTest
   BibleSearchTest.cpp
   BibleJournalTest.cpp
   BiblePlanTest.cpp
+  CalmDashboardTest.cpp
   ReadingStatsTest.cpp
   BookSearchMatcherTest.cpp
   ${REPO_ROOT}/src/activities/reader/ReaderSession.cpp
@@ -14,6 +15,7 @@ add_executable(ReaderSessionTest
 target_include_directories(ReaderSessionTest PRIVATE
   ${REPO_ROOT}/src/activities/reader
   ${REPO_ROOT}/src/activities/home
+  ${REPO_ROOT}/src/activities/boot_sleep
   ${REPO_ROOT}/src/sync
 )
 

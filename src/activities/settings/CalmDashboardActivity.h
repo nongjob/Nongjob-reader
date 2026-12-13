@@ -1,0 +1,14 @@
+#pragma once
+#include "activities/Activity.h"
+#include "activities/boot_sleep/CalmDashboardModel.h"
+class CalmDashboardActivity final:public Activity{
+  calmDashboard::Preferences prefs_;
+  int selected_=0,preset_=0;
+  bool preview_=false,failed_=false;
+  void change();
+ public:
+  CalmDashboardActivity(GfxRenderer& r,MappedInputManager& i):Activity("CalmDashboard",r,i){}
+  void onEnter() override;
+  void loop() override;
+  void render(RenderLock&&) override;
+};

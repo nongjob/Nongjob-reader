@@ -40,6 +40,7 @@ enum class SettingAction {
   ControlsTouch,
   About,
   PocketCompanion,
+  CalmDashboard,
 };
 
 struct SettingInfo {

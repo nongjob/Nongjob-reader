@@ -1,0 +1,44 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <algorithm>
+
+namespace calmDashboard {
+enum Widget : uint16_t { Clock=1, Date=2, Battery=4, Weather=8, Verse=16, Reading=32, Calendar=64, Plan=128 };
+constexpr uint16_t ALL=255;
+constexpr uint16_t presets[]={Clock|Date|Battery|Weather|Verse|Calendar,
+  Clock|Date|Battery|Reading|Weather,Clock|Date|Battery|Verse|Plan|Reading,ALL};
+struct Preferences {
+  uint16_t mask=presets[0];
+  bool dark=false, buddhist=false, home=true;
+  bool has(uint16_t flag)const{return (mask&flag)!=0;}
+  bool valid()const{return mask>0&&(mask&~ALL)==0;}
+  void toggle(uint16_t flag){const uint16_t next=mask^flag;if(next>0&&(next&~ALL)==0)mask=next;}
+};
+enum Group : uint8_t { Header, Forecast, Scripture, ReadingGoal, Month, BiblePlan, Count };
+struct Slot {int y=0,height=0;};
+struct Layout {
+  std::array<Slot,Count> slots{};
+  // All requested groups receive space before optional detail. Each group
+  // clips its own content; no widget can overlap the next group.
+  bool make(const Preferences& p,int top,int height,int line){
+    slots={};
+    if(line<=0||height<=0||!p.valid())return false;
+    const bool active[]={p.has(Clock|Date|Battery),p.has(Weather),p.has(Verse),p.has(Reading),p.has(Calendar),p.has(Plan)};
+    const int weight[]={3,2,4,2,3,2};
+    int count=0,weights=0;
+    for(int i=0;i<Count;++i)if(active[i]){++count;weights+=weight[i];}
+    if(!count)return false;
+    const int gap=6, usable=height-(count-1)*gap;
+    if(usable<count*(line+8))return false;
+    const int base=std::min(2*line+10,usable/count);
+    int extra=usable-base*count, y=top;
+    for(int i=0;i<Count;++i)if(active[i]){
+      const int share=extra*weight[i]/weights;
+      const int h=base+share;
+      slots[i]={y,h};y+=h+gap;extra-=share;weights-=weight[i];
+    }
+    return true;
+  }
+};
+} // namespace calmDashboard

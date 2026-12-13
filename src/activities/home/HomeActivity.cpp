@@ -32,17 +32,22 @@
 #include "util/BookProgress.h"
 
 namespace {
-modern_home::Layout modernLayout(GfxRenderer& renderer, bool coverGrid, bool hasSlot) {
+modern_home::Layout modernLayout(GfxRenderer& renderer, bool coverGrid, bool hasSlot, bool widgets=false) {
   const auto& m = UITheme::getInstance().getMetrics();
   if (coverGrid || BoardConfig::hasTouch() || renderer.getScreenWidth() >= renderer.getScreenHeight() ||
       (SETTINGS.uiTheme != CrossPointSettings::LYRA && SETTINGS.uiTheme != CrossPointSettings::COVER_GRID)) return {};
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const int top = m.homeTopPadding + m.homeCoverTileHeight + m.homeMenuTopOffset;
-  return {safe.x+m.contentSidePadding, top, safe.width-2*m.contentSidePadding,
-          safe.y+safe.height-top-m.verticalSpacing, 8};
+  const int lh=renderer.getLineHeight(UI_10_FONT_ID);
+  const int widgetHeight=widgets?3*lh+24:0;
+  const int y=top+widgetHeight+(widgets?8:0);
+  modern_home::Layout layout{safe.x+m.contentSidePadding,y,safe.width-2*m.contentSidePadding,
+          safe.y+safe.height-y-m.verticalSpacing,8};
+  while(layout.count>2&&!layout.fits(lh))layout.count-=2;
+  return layout;
 }
-bool modernEnabled(GfxRenderer& renderer, bool coverGrid, bool hasSlot) {
-  return modernLayout(renderer, coverGrid, hasSlot).fits(renderer.getLineHeight(UI_10_FONT_ID));
+bool modernEnabled(GfxRenderer& renderer, bool coverGrid, bool hasSlot, bool widgets=false) {
+  return modernLayout(renderer, coverGrid, hasSlot,widgets).fits(renderer.getLineHeight(UI_10_FONT_ID));
 }
 }  // namespace
 
@@ -55,7 +60,7 @@ int HomeActivity::getMenuItemCount() const {
     count++;
   }
   if(coverGridUi)++count;
-  else if(!BoardConfig::hasTouch())count+=4+(modernEnabled(renderer,false,slotItem()!=HomeMenuItem::NONE)?1:0);
+  else if(!BoardConfig::hasTouch())count+=4+(modernEnabled(renderer,false,slotItem()!=HomeMenuItem::NONE,homeWidgets_.enabled)?1:0);
   return count;
 }
 
@@ -315,6 +320,9 @@ void HomeActivity::onEnter() {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
 
+  homeWidgets_={};
+  if(modernEnabled(renderer,!!coverGridUi,slotItem()!=HomeMenuItem::NONE,true))
+    homeWidgets_=smartSleep::loadHomeSnapshot();
   const auto base = static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem(), !coverGridUi);
 
@@ -494,7 +502,7 @@ void HomeActivity::loop() {
   }
 
   // Modern is button-only; never apply the legacy list's touch hitboxes to tiles.
-  if (modernEnabled(renderer, false, slotItem() != HomeMenuItem::NONE)) {
+  if (modernEnabled(renderer, false, slotItem() != HomeMenuItem::NONE,homeWidgets_.enabled)) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) activateSelection();
     return;
   }
@@ -637,7 +645,7 @@ void HomeActivity::render(RenderLock&&) {
     menuIcons.insert(menuIcons.begin(), Book);
   }
 
-  const auto layout = modernLayout(renderer, false, slotItem() != HomeMenuItem::NONE);
+  const auto layout = modernLayout(renderer, false, slotItem() != HomeMenuItem::NONE,homeWidgets_.enabled);
   const bool modern=layout.fits(renderer.getLineHeight(UI_10_FONT_ID));
   if(!BoardConfig::hasTouch()){
     for(const char* label:{tr(STR_POCKET_GAMES),tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS)}){
@@ -647,13 +655,17 @@ void HomeActivity::render(RenderLock&&) {
   }
   const int selected=metrics.homeContinueReadingInMenu?selectorIndex:selectorIndex-static_cast<int>(recentBooks.size());
   if (modern) {
+    if(homeWidgets_.enabled){
+      const int widgetTop=metrics.homeTopPadding+metrics.homeCoverTileHeight+metrics.homeMenuTopOffset;
+      smartSleep::renderHomeWidgets(renderer,homeWidgets_,layout.x,widgetTop,layout.width,layout.y-widgetTop-8);
+    }
     const int first=std::max(0,selected)/layout.count*layout.count;
     const int last=std::min(static_cast<int>(menuItems.size()),first+layout.count);
     for (int i = first; i < last; ++i) {
       const auto tile = layout.tile(i-first);
       const bool active = i == selected;
       if (active) renderer.fillRect(tile.x, tile.y, tile.width, tile.height, true);
-      else renderer.drawRect(tile.x, tile.y, tile.width, tile.height);
+      else renderer.drawRoundedRect(tile.x,tile.y,tile.width,tile.height,1,6,true);
       UITheme::drawCenteredWrappedText(renderer,
           Rect{tile.x+4, tile.y+2, tile.width-8, tile.height-4},
           UI_10_FONT_ID, menuItems[i], 2, !active);
