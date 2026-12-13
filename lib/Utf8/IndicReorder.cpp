@@ -94,6 +94,10 @@ constexpr PreBaseVowel kSinhalaPreBase[] = {
     {0x0DD9, 0x0DD9, {}},       {0x0DDA, 0x0DD9, {0x0DCA}},         {0x0DDB, 0x0DDB, {}},
     {0x0DDC, 0x0DD9, {0x0DCF}}, {0x0DDD, 0x0DD9, {0x0DCF, 0x0DCA}}, {0x0DDE, 0x0DD9, {0x0DDF}}};
 
+// Thai leading vowels already precede their consonants in Unicode order.
+// Preserve that order in the unshaped fallback; OpenType handles mark positioning.
+constexpr CodepointRange kThaiConsonants[] = {{0x0E01, 0x0E2E}};
+
 // Indexed like indic::SCRIPTS.
 constexpr ScriptRules kRules[] = {
     {span(kDevanagariConsonants), 0x0930, true, span(kDevanagariPreBase), span(kDevanagariNukta)},
@@ -106,6 +110,7 @@ constexpr ScriptRules kRules[] = {
     {span(kKannadaConsonants), 0x0CB0, true, {}, {}},
     {span(kMalayalamConsonants), 0x0D30, true, span(kMalayalamPreBase), {}},
     {span(kSinhalaConsonants), 0x0DBB, false, span(kSinhalaPreBase), {}},
+    {span(kThaiConsonants), 0, false, {}, {}},
 };
 static_assert(sizeof(kRules) / sizeof(kRules[0]) == indic::SCRIPT_COUNT, "one rule set per indic::SCRIPTS entry");
 
@@ -113,6 +118,7 @@ static_assert(sizeof(kRules) / sizeof(kRules[0]) == indic::SCRIPT_COUNT, "one ru
 constexpr bool rulesMatchScripts() {
   constexpr size_t kRuleCount = sizeof(kRules) / sizeof(kRules[0]);
   for (size_t i = 0; i < kRuleCount; i++) {
+    const auto inBlock = [i](const uint32_t cp) {
       return cp == 0 || (cp >= indic::SCRIPTS[i].first && cp <= indic::SCRIPTS[i].last());
     };
     if (!inBlock(kRules[i].ra)) return false;
