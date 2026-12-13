@@ -188,9 +188,36 @@ void drawLine(GfxRenderer& renderer,int font,int x,int y,int width,const std::st
   UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,renderer.getLineHeight(font)},font,text.c_str(),1);
 }
 }
+// Scale only the ASCII clock glyphs; no new font assets or bitmap allocation.
+void renderLargeClock(GfxRenderer& renderer,const char* text,int x,int y,int width,int height){
+  if(!text||width<=0||height<=0)return;
+  constexpr int font=NOTOSANS_18_FONT_ID;
+  constexpr auto style=EpdFontFamily::REGULAR;
+  int32_t total=0;int top=0;
+  for(const unsigned char* p=reinterpret_cast<const unsigned char*>(text);*p;++p){
+    int32_t advance=0;int bearing=0;
+    if(!renderer.getCodepointMetrics(font,*p,style,advance,bearing))return;
+    total+=advance;top=std::max(top,bearing);
+  }
+  if(total<=0||top<=0)return;
+  const int scale=std::max(1,std::min({1024,(width-4)*4096/total,(height-4)*256/top}));
+  const int advance=total*scale/4096;
+  int cursor=x+(width-advance)/2;
+  const int baseline=y+(height+top*scale/256)/2;
+  for(const unsigned char* p=reinterpret_cast<const unsigned char*>(text);*p;++p)
+    cursor+=renderer.drawScaledCodepoint(font,*p,style,cursor,baseline,scale);
+}
 HomeSnapshot loadHomeSnapshot(){
   HomeSnapshot data;data.enabled=loadPreferences().home;
   if(!data.enabled)return data;
+  const auto prefs=loadPreferences();
+  const auto now=utcNow();tm local{};char stamp[64];
+  if(now>=MIN_DATE&&localtime_r(&now,&local)){
+    strftime(stamp,sizeof(stamp),SETTINGS.clockFormat==1?"%I:%M %p":"%H:%M",&local);
+    data.clock=stamp;
+    snprintf(stamp,sizeof(stamp),"%02d/%02d/%d %s",local.tm_mday,local.tm_mon+1,local.tm_year+1900+(prefs.buddhist?543:0),prefs.buddhist?"BE":"CE");
+    data.date=stamp;
+  }else{data.clock="--:--";data.date=tr(STR_POCKET_SET_CLOCK);}
   DailyVerseSource source;source.loadDaily();
   // Home is a short preview. Full verse is accessible from Bible.
   data.verse=source.reference();
@@ -292,6 +319,39 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
   const int line=renderer.getLineHeight(UI_10_FONT_ID), body=renderer.getLineHeight(UI_12_FONT_ID);
   const int bottom=area.y+area.height-pad-line-4;
   const int top=area.y+pad;
+  // Calm preset: centered clock and a compact, unframed status row.
+  if(p.valid()&&(p.mask&~(Clock|Date|Battery|Weather))==0){
+    const auto now=utcNow();tm local{};
+    const bool valid=now>=MIN_DATE&&localtime_r(&now,&local);
+    char stamp[96];std::string detail;
+    const int clockHeight=std::min(150,std::max(body,area.height/4));
+    const int center=area.y+area.height/2;
+    int y=center-(p.has(Clock)?clockHeight/2+line:line);
+    if(p.has(Clock)){
+      if(valid)strftime(stamp,sizeof(stamp),SETTINGS.clockFormat==1?"%I:%M %p":"%H:%M",&local);
+      else snprintf(stamp,sizeof(stamp),"--:--");
+      renderLargeClock(renderer,stamp,x,y,width,clockHeight);y+=clockHeight+12;
+    }
+    if(p.has(Date)){
+      if(valid)snprintf(stamp,sizeof(stamp),"%02d/%02d/%d %s",local.tm_mday,local.tm_mon+1,local.tm_year+1900+(p.buddhist?543:0),p.buddhist?"BE":"CE");
+      else snprintf(stamp,sizeof(stamp),"%s",tr(STR_POCKET_SET_CLOCK));
+      drawLine(renderer,UI_12_FONT_ID,x,y,width,stamp);y+=body+18;
+    }
+    if(p.has(Weather))detail=weatherLine();
+    if(p.has(Battery)){
+      uint16_t battery=0;if(!detail.empty())detail+="  |  ";
+      if(powerManager.readBatteryPercentage(battery))snprintf(stamp,sizeof(stamp),"%s %u%%",tr(STR_BATTERY),static_cast<unsigned>(battery));
+      else snprintf(stamp,sizeof(stamp),"%s --",tr(STR_BATTERY));
+      detail+=stamp;
+    }
+    if(!detail.empty()&&y+line+12<bottom){
+      renderer.drawLine(x+width/5,y,x+width*4/5,y,true);y+=12;
+      drawLine(renderer,UI_10_FONT_ID,x,y,width,detail);
+    }
+    if(preview)drawLine(renderer,UI_10_FONT_ID,x,bottom+4,width,tr(STR_CALM_PREVIEW_BACK));
+    if(p.dark!=display.isInverted())renderer.invertScreen();
+    return;
+  }
   Layout layout;
   if(!layout.make(p,top,bottom-top,line)){
     renderer.drawCenteredText(UI_12_FONT_ID,top,tr(STR_SMART_DASHBOARD));
@@ -304,7 +364,7 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
   char buf[160];
   auto frame=[&](Group group){
     const auto slot=layout.slots[group];
-    if(slot.height>0)renderer.drawRoundedRect(x,slot.y,width,slot.height,1,6,true);
+    if(slot.height>0&&slot.y>top)renderer.drawLine(x+8,slot.y-3,x+width-8,slot.y-3,true);
     return slot;
   };
   auto cardLine=[&](const Slot& slot,int& y,int font,const std::string& text){
@@ -318,7 +378,8 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
     if(p.has(Clock)){
       if(valid){if(SETTINGS.clockFormat==1)strftime(buf,sizeof(buf),"%I:%M %p",&local);else strftime(buf,sizeof(buf),"%H:%M",&local);}
       else snprintf(buf,sizeof(buf),"--:--");
-      cardLine(slot,y,big?NOTOSANS_18_FONT_ID:UI_12_FONT_ID,buf);
+      if(big){const int clockHeight=std::min(100,slot.height-line-14);renderLargeClock(renderer,buf,x+8,y,width-16,clockHeight);y+=clockHeight+4;}
+      else cardLine(slot,y,UI_12_FONT_ID,buf);
     }
     std::string details;
     if(p.has(Date)){
@@ -333,7 +394,7 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
     }
     if(!details.empty())cardLine(slot,y,UI_10_FONT_ID,details);
   }
-  if(const auto slot=frame(Forecast);slot.height){
+  if(const auto slot=frame(calmDashboard::Forecast);slot.height){
     int y=slot.y+5;
     cardLine(slot,y,UI_10_FONT_ID,weatherLine());
     Location loc;Weather w;

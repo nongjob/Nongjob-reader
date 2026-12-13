@@ -29,25 +29,25 @@
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "components/icons/book.h"
+#include "components/icons/library.h"
+#include "components/icons/folder.h"
+#include "components/icons/blocks.h"
+#include "components/icons/settings2.h"
+#include "components/icons/transfer.h"
 #include "util/BookProgress.h"
 
 namespace {
-modern_home::Layout modernLayout(GfxRenderer& renderer, bool coverGrid, bool hasSlot, bool widgets=false) {
-  const auto& m = UITheme::getInstance().getMetrics();
-  if (coverGrid || BoardConfig::hasTouch() || renderer.getScreenWidth() >= renderer.getScreenHeight() ||
-      (SETTINGS.uiTheme != CrossPointSettings::LYRA && SETTINGS.uiTheme != CrossPointSettings::COVER_GRID)) return {};
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
-  const int top = m.homeTopPadding + m.homeCoverTileHeight + m.homeMenuTopOffset;
-  const int lh=renderer.getLineHeight(UI_10_FONT_ID);
-  const int widgetHeight=widgets?3*lh+24:0;
-  const int y=top+widgetHeight+(widgets?8:0);
-  modern_home::Layout layout{safe.x+m.contentSidePadding,y,safe.width-2*m.contentSidePadding,
-          safe.y+safe.height-y-m.verticalSpacing,8};
-  while(layout.count>2&&!layout.fits(lh))layout.count-=2;
-  return layout;
+bool modernEnabled(GfxRenderer& renderer,bool coverGrid,bool /*hasSlot*/,bool /*widgets*/=false){
+  if(coverGrid||BoardConfig::hasTouch()||renderer.getScreenWidth()>=renderer.getScreenHeight()||
+    (SETTINGS.uiTheme!=CrossPointSettings::LYRA&&SETTINGS.uiTheme!=CrossPointSettings::COVER_GRID))return false;
+  const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
+  return safe.width>=200&&safe.height>=240;
 }
-bool modernEnabled(GfxRenderer& renderer, bool coverGrid, bool hasSlot, bool widgets=false) {
-  return modernLayout(renderer, coverGrid, hasSlot,widgets).fits(renderer.getLineHeight(UI_10_FONT_ID));
+const uint8_t* minimalIcon(UIIcon icon){
+  switch(icon){case Book:case Recent:return BookIcon;case Folder:return FolderIcon;
+    case Library:return LibraryIcon;case Settings:return Settings2Icon;case Transfer:return TransferIcon;
+    default:return BlocksIcon;}
 }
 }  // namespace
 
@@ -601,6 +601,66 @@ void HomeActivity::render(RenderLock&&) {
     firstRenderDone = true;
     return;
   }
+  // Minimal Home uses the same flat activation indices as the legacy Home.
+  // No cover decode or large artwork on this screen.
+  if(modernEnabled(renderer,false,slotItem()!=HomeMenuItem::NONE,homeWidgets_.enabled)){
+    const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
+    const int x=safe.x+16,width=safe.width-32;
+    const int lh=renderer.getLineHeight(UI_12_FONT_ID),small=renderer.getLineHeight(UI_10_FONT_ID);
+    GUI.drawHeader(renderer,Rect{0,metrics.topPadding,pageWidth,metrics.homeTopPadding-metrics.topPadding},"Nongjob Reader",nullptr,false);
+    int y=metrics.homeTopPadding+6;
+    const int bottom=safe.y+safe.height-small-8;
+    if(homeWidgets_.enabled&&bottom-y>6*lh+100){
+      const int clockH=std::min(88,std::max(44,2*lh));
+      smartSleep::renderLargeClock(renderer,homeWidgets_.clock.c_str(),x,y,width,clockH);
+      y+=clockH+4;
+      UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,small},UI_10_FONT_ID,homeWidgets_.date.c_str(),1);y+=small+6;
+      const auto status=homeWidgets_.weather+"  |  "+homeWidgets_.reading;
+      UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,small},UI_10_FONT_ID,status.c_str(),1);y+=small+8;
+    }
+    struct Row{std::string label,subtitle;UIIcon icon;};
+    std::vector<Row> rows;rows.reserve(getMenuItemCount());
+    for(size_t n=0;n<recentBooks.size();++n){
+      std::string detail=recentBooks[n].title;
+      if(n==0&&continueReadingProgress>=0)detail+="  "+std::to_string(continueReadingProgress)+"%";
+      rows.push_back({tr(STR_CONTINUE_READING),std::move(detail),Recent});
+    }
+    rows.push_back({tr(STR_BIBLE_HOME),{},Book});
+    rows.push_back({tr(STR_BROWSE_FILES),{},Folder});
+    rows.push_back({tr(STR_LIBRARY),{},Library});
+    if(slotItem()!=HomeMenuItem::NONE)rows.push_back({hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER),{},Plugins});
+    rows.push_back({tr(STR_FILE_TRANSFER),{},Transfer});
+    rows.push_back({tr(STR_SETTINGS_TITLE),{},Settings});
+    rows.push_back({tr(STR_POCKET_GAMES),{},Blocks});
+    rows.push_back({tr(STR_POCKET_CALENDAR),{},Blocks});
+    rows.push_back({tr(STR_POCKET_WEATHER),{},Blocks});
+    rows.push_back({tr(STR_POCKET_STATS),{},Blocks});
+    rows.push_back({tr(STR_CAT_READER),{},Settings});
+    const int minRow=std::max(54,lh+small+10);
+    const auto page=modern_home::ListPage::make(static_cast<int>(rows.size()),selectorIndex,bottom-y,minRow);
+    for(int n=0;n<page.count;++n){
+      const int idx=page.first+n,yy=y+n*page.rowHeight;
+      const auto& row=rows[idx];const bool active=idx==selectorIndex;
+      renderer.drawLine(x,yy,x+width,yy,true);
+      if(active)renderer.fillRect(x,yy+5,3,page.rowHeight-10,true);
+      renderer.drawIcon(minimalIcon(row.icon),x+10,yy+(page.rowHeight-32)/2,32);
+      const int tx=x+54,tw=width-76;
+      const int ty=yy+(page.rowHeight-lh-(row.subtitle.empty()?0:small+3))/2;
+      const auto label=renderer.truncatedText(UI_12_FONT_ID,row.label.c_str(),tw);
+      renderer.drawText(UI_12_FONT_ID,tx,ty,label.c_str(),true,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
+      if(!row.subtitle.empty()){
+        const auto sub=renderer.truncatedText(UI_10_FONT_ID,row.subtitle.c_str(),tw);
+        renderer.drawText(UI_10_FONT_ID,tx,ty+lh+3,sub.c_str());
+      }
+      const int ax=x+width-12,ay=yy+page.rowHeight/2;
+      renderer.drawLine(ax-4,ay-5,ax+1,ay,true);renderer.drawLine(ax+1,ay,ax-4,ay+5,true);
+    }
+    if(page.pages>1){char p[24];snprintf(p,sizeof(p),"%d / %d",page.page,page.pages);renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,p);}
+    const auto hints=mappedInput.mapLabels(recentBooks.empty()?"":tr(STR_RESUME),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
+    renderer.displayBuffer(cleanInitialRefresh&&!firstRenderDone?HalDisplay::HALF_REFRESH:HalDisplay::FAST_REFRESH);
+    firstRenderDone=true;return;
+  }
   // A cover snapshot from the other output polarity holds the other byte form (night mode keeps images pre-inverted so
   // they stay positive): pasting it back after a theme switch showed the cover as a negative. Redraw it instead.
   if (coverBufferStored && coverBufferInverted != display.isInverted()) {
@@ -645,42 +705,21 @@ void HomeActivity::render(RenderLock&&) {
     menuIcons.insert(menuIcons.begin(), Book);
   }
 
-  const auto layout = modernLayout(renderer, false, slotItem() != HomeMenuItem::NONE,homeWidgets_.enabled);
-  const bool modern=layout.fits(renderer.getLineHeight(UI_10_FONT_ID));
   if(!BoardConfig::hasTouch()){
     for(const char* label:{tr(STR_POCKET_GAMES),tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS)}){
       menuItems.push_back(label);menuIcons.push_back(UIIcon::Blocks);
     }
-    if(modern){menuItems.push_back(tr(STR_CAT_READER));menuIcons.push_back(Settings);}
   }
   const int selected=metrics.homeContinueReadingInMenu?selectorIndex:selectorIndex-static_cast<int>(recentBooks.size());
-  if (modern) {
-    if(homeWidgets_.enabled){
-      const int widgetTop=metrics.homeTopPadding+metrics.homeCoverTileHeight+metrics.homeMenuTopOffset;
-      smartSleep::renderHomeWidgets(renderer,homeWidgets_,layout.x,widgetTop,layout.width,layout.y-widgetTop-8);
-    }
-    const int first=std::max(0,selected)/layout.count*layout.count;
-    const int last=std::min(static_cast<int>(menuItems.size()),first+layout.count);
-    for (int i = first; i < last; ++i) {
-      const auto tile = layout.tile(i-first);
-      const bool active = i == selected;
-      if (active) renderer.fillRect(tile.x, tile.y, tile.width, tile.height, true);
-      else renderer.drawRoundedRect(tile.x,tile.y,tile.width,tile.height,1,6,true);
-      UITheme::drawCenteredWrappedText(renderer,
-          Rect{tile.x+4, tile.y+2, tile.width-8, tile.height-4},
-          UI_10_FONT_ID, menuItems[i], 2, !active);
-    }
-  } else {
-    const int top=metrics.homeTopPadding+metrics.homeCoverTileHeight+metrics.homeMenuTopOffset;
-    const int available=pageHeight-top-metrics.buttonHintsHeight-metrics.verticalSpacing;
-    const int total=static_cast<int>(menuItems.size());
-    const int capacity=BoardConfig::hasTouch()?total:std::max(1,available/std::max(1,GUI.getMenuRowHeight(renderer)+metrics.menuSpacing));
-    const int first=std::max(0,selected)/capacity*capacity;
-    GUI.drawButtonMenu(renderer,Rect{content.x,top,content.width,available},
-      std::min(capacity,total-first),selected-first,
-      [&menuItems,first](int index){return std::string(menuItems[first+index]);},
-      [&menuIcons,first](int index){return menuIcons[first+index];});
-  }
+  const int top=metrics.homeTopPadding+metrics.homeCoverTileHeight+metrics.homeMenuTopOffset;
+  const int available=pageHeight-top-metrics.buttonHintsHeight-metrics.verticalSpacing;
+  const int total=static_cast<int>(menuItems.size());
+  const int capacity=BoardConfig::hasTouch()?total:std::max(1,available/std::max(1,GUI.getMenuRowHeight(renderer)+metrics.menuSpacing));
+  const int first=std::max(0,selected)/capacity*capacity;
+  GUI.drawButtonMenu(renderer,Rect{content.x,top,content.width,available},
+    std::min(capacity,total-first),selected-first,
+    [&menuItems,first](int index){return std::string(menuItems[first+index]);},
+    [&menuIcons,first](int index){return menuIcons[first+index];});
 
   const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
                                             tr(STR_DIR_DOWN));

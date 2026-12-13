@@ -20,4 +20,17 @@ struct Layout {
     return {x+(i%2)*(tileWidth()+gap), y+(i/2)*(tileHeight()+gap), tileWidth(), tileHeight()};
   }
 };
+// Single-column pages keep the active row on screen on button boards.
+struct ListPage {
+  int first=0, count=0, pages=0, page=0, rowHeight=0;
+  constexpr static ListPage make(int total,int selected,int height,int minimum){
+    if(total<=0||height<=0||minimum<=0)return {};
+    const int capacity=height/minimum;
+    if(capacity<=0)return {};
+    const int n=capacity>total?total:capacity;
+    const int safe=selected<0?0:selected>=total?total-1:selected;
+    const int first=safe/n*n;
+    return {first,(total-first<n?total-first:n),(total+n-1)/n,safe/n+1,height/n};
+  }
+};
 }  // namespace modern_home

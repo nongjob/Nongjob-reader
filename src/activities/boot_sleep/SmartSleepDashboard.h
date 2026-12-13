@@ -5,11 +5,12 @@ class GfxRenderer;
 namespace smartSleep {
 struct HomeSnapshot {
   bool enabled=false;
-  std::string verse, weather, reading;
+  std::string verse, weather, reading, clock, date;
 };
 calmDashboard::Preferences loadPreferences();
 bool savePreferences(const calmDashboard::Preferences& prefs);
 HomeSnapshot loadHomeSnapshot();
+void renderLargeClock(GfxRenderer& renderer,const char* text,int x,int y,int width,int height);
 void renderHomeWidgets(GfxRenderer& renderer,const HomeSnapshot& data,int x,int y,int width,int height);
 bool beginWeatherRefresh();
 void refreshWeather();

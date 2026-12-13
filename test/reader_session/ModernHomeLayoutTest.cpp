@@ -23,3 +23,13 @@ TEST(ModernHomeLayout, FallsBackOnSmallOrInvalidArea) {
   EXPECT_FALSE((modern_home::Layout{}.fits(20)));
   EXPECT_FALSE((modern_home::Layout{0,0,440,400,9}.fits(20)));
 }
+
+TEST(MinimalHome, EverySelectionVisibleOnItsPage){
+  for(int total:{9,10,11,12})for(int selected=0;selected<total;++selected){
+    const auto p=modern_home::ListPage::make(total,selected,340,65);
+    ASSERT_GT(p.count,0);EXPECT_GE(selected,p.first);EXPECT_LT(selected,p.first+p.count);
+    EXPECT_LE(p.rowHeight*p.count,340);EXPECT_GE(p.rowHeight,65);
+    EXPECT_LE(p.first+p.count,total);EXPECT_LE(p.page,p.pages);
+  }
+  EXPECT_EQ(modern_home::ListPage::make(10,0,40,65).count,0);
+}

@@ -6,7 +6,7 @@
 namespace calmDashboard {
 enum Widget : uint16_t { Clock=1, Date=2, Battery=4, Weather=8, Verse=16, Reading=32, Calendar=64, Plan=128 };
 constexpr uint16_t ALL=255;
-constexpr uint16_t presets[]={Clock|Date|Battery|Weather|Verse|Calendar,
+constexpr uint16_t presets[]={Clock|Date|Battery|Weather,
   Clock|Date|Battery|Reading|Weather,Clock|Date|Battery|Verse|Plan|Reading,ALL};
 struct Preferences {
   uint16_t mask=presets[0];
