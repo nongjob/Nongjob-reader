@@ -903,27 +903,27 @@ std::unique_ptr<Page> Section::loadPageAt(const int page) const {
     return nullptr;
   }
 
-  f.seek(HEADER_SIZE - sizeof(uint32_t) * 5);
-  uint32_t lutOffset;
-  serialization::readPod(f, lutOffset);
-  f.seek(lutOffset + sizeof(uint32_t) * page);
-  uint32_t pagePos;
-  serialization::readPod(f, pagePos);
+  // All five LUT pointers are adjacent in the existing header. Read once
+  // instead of seeking back to its final slot after fetching the page pointer.
+  uint32_t lut[5]{};
+  const size_t fileSize = f.size();
+  if (fileSize < HEADER_SIZE || !f.seek(HEADER_SIZE - sizeof(lut)) ||
+      f.read(lut, sizeof(lut)) != static_cast<int>(sizeof(lut))) return nullptr;
+  const uint64_t entry = uint64_t(lut[0]) + uint64_t(page) * sizeof(uint32_t);
+  uint32_t pagePos = 0;
+  if (lut[0] < HEADER_SIZE || entry + sizeof(pagePos) > fileSize ||
+      !f.seek(static_cast<size_t>(entry)) ||
+      f.read(&pagePos, sizeof(pagePos)) != static_cast<int>(sizeof(pagePos)) ||
+      pagePos < HEADER_SIZE || pagePos >= lut[0] || pagePos >= fileSize) return nullptr;
 
-  // Read this page's visible-codepoint start offset from the visible-offset LUT (last header slot)
-  // in the same open handle, so the reader can persist progress without reopening the section file
-  // on every page turn (see Page::visibleTextOffset). A malformed/old file leaves it at 0.
-  f.seek(HEADER_SIZE - sizeof(uint32_t));
-  uint32_t visibleLutOffset;
-  serialization::readPod(f, visibleLutOffset);
   uint32_t visibleTextOffset = 0;
-  const uint32_t visibleEntry = visibleLutOffset + sizeof(uint32_t) * page;
-  if (visibleLutOffset >= HEADER_SIZE && visibleEntry + sizeof(uint32_t) <= f.size()) {
-    f.seek(visibleEntry);
-    serialization::readPod(f, visibleTextOffset);
+  const uint64_t visibleEntry = uint64_t(lut[4]) + uint64_t(page) * sizeof(uint32_t);
+  if (lut[4] >= HEADER_SIZE && visibleEntry + sizeof(uint32_t) <= fileSize &&
+      f.seek(static_cast<size_t>(visibleEntry))) {
+    if (f.read(&visibleTextOffset, sizeof(visibleTextOffset)) != static_cast<int>(sizeof(visibleTextOffset)))
+      visibleTextOffset = 0;
   }
-
-  f.seek(pagePos);
+  if (!f.seek(pagePos)) return nullptr;
   auto p = Page::deserialize(f);
   if (p) {
     p->visibleTextOffset = visibleTextOffset;

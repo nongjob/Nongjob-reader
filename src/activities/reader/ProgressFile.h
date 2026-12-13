@@ -1,64 +1,57 @@
 #pragma once
-
 #include <HalStorage.h>
 #include <Logging.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include "ProgressRecovery.h"
 
 namespace ProgressFile {
+inline int readExact(const std::string& path, uint8_t* data, size_t capacity, bool epub) {
+  HalFile f;
+  if (!Storage.openFileForRead("PRG", path, f)) return 0;
+  const size_t size = f.size();
+  if (size > capacity || !ProgressRecovery::validSize(size, epub)) return 0;
+  return f.read(data, size) == static_cast<int>(size) ? static_cast<int>(size) : 0;
+}
 
-// Writes `len` bytes of reader progress to `<cachePath>/progress.bin` without
-// ever leaving the canonical file half-written.
-//
-// The bytes go to a temporary `progress.bin.tmp` first; only once that is fully
-// written and closed is it renamed over progress.bin. An interrupted write
-// (power loss or a crash mid-SPI) therefore damages only the throwaway temp file.
-// Previously a truncate-in-place write that was cut short left progress.bin with
-// a broken FAT cluster chain that the firmware could neither rewrite nor clear,
-// stranding the book on an old page (issue #2275).
-//
-// This is crash-safe, not metadata-atomic: on FAT the replace is remove + rename,
-// two separate directory operations, so a crash between them can leave neither
-// file -- which simply reads as "no saved progress" on next launch, never a
-// corrupt or unclearable file. The point is that progress.bin is never torn.
-//
-// Note: this prevents corruption on a healthy card going forward. It cannot
-// repair an already-corrupted progress.bin -- removing the stale file may itself
-// fail at the FAT level, in which case recovery still requires fsck on a host.
-//
-// Returns true only if the new progress.bin is fully in place.
+inline int readRecoverable(const std::string& cachePath, uint8_t* data, size_t capacity, bool epub) {
+  const std::string final = cachePath + "/progress.bin";
+  const int size = readExact(final, data, capacity, epub);
+  if (size) return size;
+  const int recovered = readExact(final + ".bak", data, capacity, epub);
+  if (recovered) LOG_INF("PRG", "Recovered reader position from interrupted save");
+  return recovered;
+}
+
+// Keep the previous complete position during FAT remove/rename operations.
+// A half-written temporary file is never used for recovery. Same file format.
 inline bool writeAtomic(const std::string& cachePath, const uint8_t* data, size_t len) {
-  const std::string finalPath = cachePath + "/progress.bin";
-  const std::string tmpPath = cachePath + "/progress.bin.tmp";
-
+  const std::string final = cachePath + "/progress.bin";
+  const std::string tmp = final + ".tmp";
+  const std::string backup = final + ".bak";
   {
     HalFile f;
-    if (!Storage.openFileForWrite("PRG", tmpPath, f)) {
-      LOG_ERR("PRG", "Could not open temp progress file for write: %s", tmpPath.c_str());
-      return false;
-    }
-    const size_t written = f.write(data, len);
-    if (written != len) {
-      LOG_ERR("PRG", "Short write saving progress to %s: %u/%u bytes", tmpPath.c_str(), (unsigned)written,
-              (unsigned)len);
+    if (!Storage.openFileForWrite("PRG", tmp, f) || f.write(data, len) != len) {
+      LOG_ERR("PRG", "Could not write complete progress temp");
       return false;
     }
     f.flush();
-    // f (the temp file) is closed at scope exit (DESTRUCTOR_CLOSES_FILE=1) before
-    // the rename below -- SdFat must not rename a path that still has an open FsFile.
+    if (!f.close()) return false;
   }
-
-  // SdFat's rename does not overwrite an existing destination, so drop the old
-  // canonical file first. The brief window where neither file exists reads as
-  // "no saved progress" on next launch -- never a corrupt, unclearable file.
-  Storage.remove(finalPath.c_str());
-  if (!Storage.rename(tmpPath.c_str(), finalPath.c_str())) {
-    LOG_ERR("PRG", "Failed to rename temp progress into place: %s", finalPath.c_str());
+  struct StorageOps {
+    bool exists(const std::string& path) { return Storage.exists(path.c_str()); }
+    bool remove(const std::string& path) { return Storage.remove(path.c_str()); }
+    bool rename(const std::string& from, const std::string& to) { return Storage.rename(from.c_str(), to.c_str()); }
+    bool valid(const std::string& path) {
+      uint8_t bytes[10];
+      return readExact(path, bytes, sizeof(bytes), true) != 0;
+    }
+  } ops;
+  if (!ProgressRecovery::promote(ops, final, tmp, backup)) {
+    LOG_ERR("PRG", "Could not promote progress; recovery copy retained if available");
     return false;
   }
   return true;
 }
-
-}  // namespace ProgressFile
+}

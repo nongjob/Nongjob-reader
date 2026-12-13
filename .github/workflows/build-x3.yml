@@ -18,12 +18,13 @@ jobs:
       - name: Configure host regression tests
         run: cmake -S test -B build-reader-tests -DCMAKE_BUILD_TYPE=Release
       - name: Build focused reader tests
-        run: cmake --build build-reader-tests --target IndicTextTest KoreanLineBreakingTest HyphenationEvaluationTest -j2
+        run: cmake --build build-reader-tests --target IndicTextTest KoreanLineBreakingTest HyphenationEvaluationTest ReaderSessionTest -j2
       - name: Run focused reader tests
         run: |
           ./build-reader-tests/indic_text/IndicTextTest
           ./build-reader-tests/korean_line_breaking/KoreanLineBreakingTest
           ./build-reader-tests/hyphenation_eval/HyphenationEvaluationTest
+          ./build-reader-tests/reader_session/ReaderSessionTest
 
   build:
     runs-on: ubuntu-latest

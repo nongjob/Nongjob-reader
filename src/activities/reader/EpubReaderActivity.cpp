@@ -306,10 +306,8 @@ bool EpubReaderActivity::loadBook() {
   epub->setupCacheDir();
 
   bool progressLoaded = false;
-  HalFile f;
-  if (Storage.openFileForRead("ERS", epub->getCachePath() + "/progress.bin", f)) {
-    uint8_t data[10];
-    int dataSize = f.read(data, sizeof(data));
+  uint8_t data[10];
+  if (const int dataSize = ProgressFile::readRecoverable(epub->getCachePath(), data, sizeof(data), true)) {
     if (dataSize == 4 || dataSize == 6 || dataSize == 10) {
       progressLoaded = true;
       currentSpineIndex = data[0] + (data[1] << 8);
@@ -1822,7 +1820,11 @@ void EpubReaderActivity::renderBook() {
     section = std::unique_ptr<Section>(new Section(epub, currentSpineIndex, renderer));
     partialRebuildStartFailed = false;
 
+    const auto cacheStart = millis();
     const bool cacheLoaded = section->loadSectionFile(renderSpec);
+    LOG_DBG("RPF", "chapter_cache hit=%d ms=%lu heap=%u largest=%u min=%u",
+            cacheLoaded, millis() - cacheStart, (unsigned)ESP.getFreeHeap(),
+            (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap());
     if (cacheLoaded) {
       cachedChapterTotalPageCount = 0;
       cachedVisibleTextOffset.reset();
@@ -1939,6 +1941,9 @@ void EpubReaderActivity::renderBook() {
             }
           }
           buildPopupPending = false;
+          LOG_DBG("RPF", "chapter_ready ms=%lu pages=%u heap=%u largest=%u min=%u",
+                  millis() - buildStartMs, (unsigned)section->pageCount, (unsigned)ESP.getFreeHeap(),
+                  (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap());
         }
       }
     } else {
@@ -2052,6 +2057,7 @@ void EpubReaderActivity::renderBook() {
   updateBookmarkFlag();
 
   {
+    const auto pageLoadStart = millis();
     auto p = section->loadPage(section->currentPage);
     if (!p) {
       LOG_ERR("ERS", "Failed to load page from SD - clearing section cache");
@@ -2084,17 +2090,25 @@ void EpubReaderActivity::renderBook() {
     const auto start = millis();
     renderContents(std::move(p), orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft);
     LOG_DBG("ERS", "Rendered page in %dms", millis() - start);
+    LOG_DBG("RPF", "page load_ms=%lu render_ms=%lu heap=%u largest=%u min=%u",
+            start - pageLoadStart, millis() - start, (unsigned)ESP.getFreeHeap(),
+            (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap());
     lastRenderCompleteMs = millis();
     markPageRendered();
   }
 
   const int estimatedTotalPages = section->estimatedTotalPages();
+  // Persist each new visible position. Avoid rewriting progress just because
+  // an incremental build updates its estimated chapter length; save the final
+  // count, or an estimate if no stable visible-text anchor exists.
   if (currentSpineIndex != lastSavedSpineIndex || section->currentPage != lastSavedPage ||
-      estimatedTotalPages != lastSavedPageCount) {
+      currentPageVisibleOffset != lastSavedVisibleOffset ||
+      (estimatedTotalPages != lastSavedPageCount && (!section->isBuilding() || !currentPageVisibleOffset))) {
     if (saveProgress(currentSpineIndex, section->currentPage, estimatedTotalPages)) {
       lastSavedSpineIndex = currentSpineIndex;
       lastSavedPage = section->currentPage;
       lastSavedPageCount = estimatedTotalPages;
+      lastSavedVisibleOffset = currentPageVisibleOffset;
     }
   }
 
