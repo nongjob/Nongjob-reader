@@ -25,6 +25,7 @@
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
 #include "home/DailyVerseActivity.h"
+#include "home/BibleHomeActivity.h"
 #include "library/LibraryListActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
@@ -315,6 +316,10 @@ void ActivityManager::goToFileBrowser(std::string path) {
   replaceActivity(std::make_unique<FileBrowserActivity>(renderer, mappedInput, std::move(path)));
 }
 
+void ActivityManager::goToBible() {
+  replaceActivity(std::make_unique<BibleHomeActivity>(renderer, mappedInput));
+}
+
 void ActivityManager::goToDailyVerse() {
   replaceActivity(std::make_unique<DailyVerseActivity>(renderer, mappedInput));
 }
@@ -379,7 +384,7 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh) {
   if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
     const auto& activityName = currentActivity->name;
-    if (activityName == "DailyVerse") {
+    if (activityName == "DailyVerse" || activityName == "BibleHome") {
       initialMenuItem = HomeMenuItem::DAILY_VERSE;
     } else if (activityName == "FileBrowser") {
       initialMenuItem = HomeMenuItem::FILE_BROWSER;

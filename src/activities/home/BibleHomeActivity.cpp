@@ -1,0 +1,71 @@
+#include "BibleHomeActivity.h"
+
+#include <HalStorage.h>
+#include <I18n.h>
+#include "components/UITheme.h"
+#include "fontIds.h"
+
+namespace {
+constexpr const char* kPaths[] = {nullptr, "/bible/old.epub", "/bible/new.epub"};
+constexpr int kCount = 3;
+}
+void BibleHomeActivity::onEnter() {
+  Activity::onEnter();
+  requestUpdate();
+}
+void BibleHomeActivity::loop() {
+  using Button = MappedInputManager::Button;
+  if (mappedInput.wasReleased(Button::Back)) {
+    onGoHome(HomeMenuItem::DAILY_VERSE);
+    return;
+  }
+  if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Left)) {
+    selected = (selected + kCount - 1) % kCount;
+    missing = false;
+    requestUpdate();
+    return;
+  }
+  if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::Right)) {
+    selected = (selected + 1) % kCount;
+    missing = false;
+    requestUpdate();
+    return;
+  }
+  if (!mappedInput.wasReleased(Button::Confirm)) return;
+  if (selected == 0) {
+    activityManager.goToDailyVerse();
+    return;
+  }
+  if (!Storage.exists(kPaths[selected])) {
+    missing = true;
+    requestUpdate();
+    return;
+  }
+  activityManager.goToReader(kPaths[selected]);
+}
+void BibleHomeActivity::render(RenderLock&&) {
+  renderer.clearScreen();
+  const auto& m = UITheme::getInstance().getMetrics();
+  const auto content = UITheme::getInstance().getContentArea(renderer);
+  const int top = m.topPadding + m.headerHeight + m.verticalSpacing;
+  const int bottom = renderer.getScreenHeight() - m.buttonHintsHeight - m.verticalSpacing;
+  GUI.drawHeader(renderer, Rect{0, m.topPadding, renderer.getScreenWidth(), m.headerHeight},
+                 tr(STR_BIBLE_HOME), nullptr, false);
+  const char* labels[] = {tr(STR_DAILY_VERSE), tr(STR_BIBLE_OLD), tr(STR_BIBLE_NEW)};
+  GUI.drawButtonMenu(renderer, Rect{content.x, top, content.width,
+                     bottom - top - 2 * renderer.getLineHeight(UI_10_FONT_ID)},
+                     kCount, selected,
+                     [&labels](int i) { return std::string(labels[i]); },
+                     [](int) { return UIIcon::Book; });
+  if (missing) {
+    const auto lines = renderer.wrappedText(UI_10_FONT_ID, tr(STR_BIBLE_MISSING), content.width - 16, 2);
+    int y = bottom - 2 * renderer.getLineHeight(UI_10_FONT_ID);
+    for (const auto& line : lines) {
+      renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str());
+      y += renderer.getLineHeight(UI_10_FONT_ID);
+    }
+  }
+  const auto hints = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
+  renderer.displayBuffer();
+}

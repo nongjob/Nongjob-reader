@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: recursive
+      - name: Validate Bible EPUB generator
+        run: python3 test/test_bible_epub.py
       - name: Configure host regression tests
         run: cmake -S test -B build-reader-tests -DCMAKE_BUILD_TYPE=Release
       - name: Build focused reader tests

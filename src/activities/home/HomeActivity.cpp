@@ -583,7 +583,7 @@ void HomeActivity::render(RenderLock&&) {
                           std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
 
   // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_DAILY_VERSE), tr(STR_BROWSE_FILES), tr(STR_LIBRARY),
+  std::vector<const char*> menuItems = {tr(STR_BIBLE_HOME), tr(STR_BROWSE_FILES), tr(STR_LIBRARY),
                                         tr(STR_FILE_TRANSFER), tr(STR_SETTINGS_TITLE)};
   std::vector<UIIcon> menuIcons = {Book, Folder, Library, Transfer, Settings};
 
@@ -636,4 +636,4 @@ void HomeActivity::onOpdsBrowserOpen() { activityManager.goToBrowser(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
 
-void HomeActivity::onDailyVerseOpen() { activityManager.goToDailyVerse(); }
+void HomeActivity::onDailyVerseOpen() { activityManager.goToBible(); }

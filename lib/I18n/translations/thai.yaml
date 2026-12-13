@@ -526,3 +526,8 @@ STR_PAGE_TOTAL_OVERALL_FORMAT: "หน้า %d/%d, รวม %.2f%%"
 STR_DAILY_VERSE: "พระคัมภีร์ประจำวัน"
 STR_VERSE_RANDOM: "สุ่มข้อ"
 STR_SMART_DASHBOARD: "ข้อมูลประจำวัน"
+
+STR_BIBLE_HOME: "พระคัมภีร์"
+STR_BIBLE_OLD: "พันธสัญญาเดิม"
+STR_BIBLE_NEW: "พันธสัญญาใหม่"
+STR_BIBLE_MISSING: "ไม่พบไฟล์พระคัมภีร์ ดูคู่มือการติดตั้ง"

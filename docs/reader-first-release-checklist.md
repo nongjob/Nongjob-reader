@@ -1,0 +1,18 @@
+# Reader First Edition release checklist
+
+Scope: selected Final Master Plan only, branch feature/pocket-companion, Xteink X3. No merge develop. Target Flash <=85%; SD-first; preserve existing reader. A checked CI gate is not hardware acceptance.
+
+- [x] Build 33: 72/72 host tests, firmware success; 5,021,031 B flash, 68,416 B static RAM.
+- [ ] Phase 0/1: physical Thai rendering, actual font fallback, lexicon integration/latency, recovery power-loss test, page/chapter timing, runtime heap and battery gates.
+- [ ] Phase 2: per-book typography/profiles/margins/weight, reading menu/search, dictionary integration, highlights export, time remaining, CBZ experimental only if resource-safe. Audit and reuse existing functions.
+- [ ] Phase 3: Bible entry point, SD EPUB generator introduced; CI and device checks pending. Add verse navigation/search, favorites/notes and reading plans/progress. No unlicensed translation data.
+- [ ] Phase 4: library collections/favorites/tags/filter and stats using existing index/session log.
+- [ ] Phase 5: Modern/Classic UI, Quick Settings, remapping, Thai/English.
+- [ ] Phase 6: shared sleep/verse/weather existing; widgets/preview/calendar/location/7-day forecast pending.
+- [ ] Phase 7: OX, simulated Blackjack, Sudoku, save/score.
+- [ ] Phase 8: extend existing web control, secure on-demand network.
+- [ ] Phase 9: backup/restore, OTA, safe mode, diagnostics, cache/refresh/heap/flash/battery validation.
+- [ ] Release candidate: selected features implemented or clearly deferred with reasons; build/tests pass, changelog/install/rollback and artifact; hardware checklist.
+- [ ] Final Stable: physical X3 acceptance verified. Never substitute CI static RAM for runtime heap.
+
+Track actual branch head and CI each run; avoid duplicate work, canceling an active build or overwriting concurrent commits. Existing automation should resume here and update this checklist with evidence.

@@ -91,6 +91,7 @@ class ActivityManager {
   void goToSettings(SettingsSection openSection = SettingsSection::End);
   void goToFileBrowser(std::string path = {});
   void goToDailyVerse();
+  void goToBible();
   void goToLibrary();
   void goToBrowser();
   void goToPlugins();

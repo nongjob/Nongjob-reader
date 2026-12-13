@@ -693,3 +693,8 @@ STR_POWER_DOUBLE_CLICK: "Double click"
 STR_DAILY_VERSE: "Daily Verse"
 STR_VERSE_RANDOM: "Random"
 STR_SMART_DASHBOARD: "Daily Dashboard"
+
+STR_BIBLE_HOME: "Bible"
+STR_BIBLE_OLD: "Old Testament"
+STR_BIBLE_NEW: "New Testament"
+STR_BIBLE_MISSING: "Bible EPUB missing. See setup guide."
