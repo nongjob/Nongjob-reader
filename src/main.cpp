@@ -54,6 +54,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/boot_sleep/SmartSleepDashboard.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -619,6 +620,15 @@ void enterDeepSleep(bool fromTimeout = false) {
 
   APP_STATE.saveToFile();
 
+  // Refresh only when the dashboard is selected, its cache is due, and the
+  // existing sleep-network power policy permits it. No timer wakeups.
+  if (!isQuickResumeSleep && bluetoothStopped &&
+      SETTINGS.sleepScreen == CrossPointSettings::SMART_DASHBOARD) {
+    uint16_t battery = 0;
+    if (powerManager.readBatteryPercentage(battery) && battery >= 20 && smartSleep::beginWeatherRefresh()) {
+      if (joinWifiForSleep(true)) smartSleep::refreshWeather();
+    }
+  }
   activityManager.goToSleep(fromTimeout);
 
   if (isQuickResumeSleep) {

@@ -1,5 +1,7 @@
 #include "SleepActivity.h"
 
+#include "SmartSleepDashboard.h"
+
 #include <BitmapHelpers.h>
 #include <BmpToBmpConverter.h>
 #include <BoardConfig.h>
@@ -793,6 +795,10 @@ void SleepActivity::onEnter() {
   if (gpio.isUsbConnected()) display.refreshVcom();
 
   switch (SETTINGS.sleepScreen) {
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::SMART_DASHBOARD):
+      smartSleep::render(renderer);
+      renderer.displayBuffer(kSleepClean);
+      return;
     case (CrossPointSettings::SLEEP_SCREEN_MODE::BLANK):
       return renderBlankSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM):

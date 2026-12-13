@@ -525,4 +525,4 @@ STR_PAGE_OVERALL_FORMAT: "หน้า %d, รวม %.2f%%"
 STR_PAGE_TOTAL_OVERALL_FORMAT: "หน้า %d/%d, รวม %.2f%%"
 STR_DAILY_VERSE: "พระคัมภีร์ประจำวัน"
 STR_VERSE_RANDOM: "สุ่มข้อ"
-
+STR_SMART_DASHBOARD: "ข้อมูลประจำวัน"

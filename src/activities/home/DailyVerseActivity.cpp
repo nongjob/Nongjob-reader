@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <esp_random.h>
@@ -119,7 +120,7 @@ std::string trimStr(const std::string& s) {
 }
 }  // namespace
 
-void DailyVerseActivity::initSource() {
+void DailyVerseSource::initSource() {
   usingSdFile = false;
   sdFileSize = 0;
   currentOffset = 0;
@@ -135,7 +136,7 @@ void DailyVerseActivity::initSource() {
   }
 }
 
-void DailyVerseActivity::parseLine(const std::string& line) {
+void DailyVerseSource::parseLine(const std::string& line) {
   currentRef.clear();
   currentText1.clear();
   currentText2.clear();
@@ -156,12 +157,12 @@ void DailyVerseActivity::parseLine(const std::string& line) {
   }
 }
 
-void DailyVerseActivity::loadBuiltinVerse(int index) {
+void DailyVerseSource::loadBuiltinVerse(int index) {
   builtinIndex = ((index % BUILTIN_VERSE_COUNT) + BUILTIN_VERSE_COUNT) % BUILTIN_VERSE_COUNT;
   parseLine(BUILTIN_VERSES[builtinIndex]);
 }
 
-bool DailyVerseActivity::loadSdVerseAt(uint32_t offset, bool alignToNextLine) {
+bool DailyVerseSource::loadSdVerseAt(uint32_t offset, bool alignToNextLine) {
   if (!usingSdFile || sdFileSize == 0) return false;
 
   HalFile file;
@@ -220,7 +221,7 @@ bool DailyVerseActivity::loadSdVerseAt(uint32_t offset, bool alignToNextLine) {
   return false;
 }
 
-void DailyVerseActivity::loadSdPrevVerse() {
+void DailyVerseSource::loadSdPrevVerse() {
   if (!usingSdFile || sdFileSize == 0) return;
 
   HalFile file;
@@ -272,7 +273,7 @@ void DailyVerseActivity::loadSdPrevVerse() {
   }
 }
 
-void DailyVerseActivity::loadSdRandomVerse() {
+void DailyVerseSource::loadSdRandomVerse() {
   if (!usingSdFile || sdFileSize == 0) return;
   const uint32_t rnd = esp_random() % sdFileSize;
   if (!loadSdVerseAt(rnd, rnd > 0)) {
@@ -281,8 +282,10 @@ void DailyVerseActivity::loadSdRandomVerse() {
   }
 }
 
-void DailyVerseActivity::selectInitialVerse() {
+void DailyVerseSource::selectInitialVerse() {
   time_t now = time(nullptr);
+  time_t rtcNow;
+  if (halClock.utcNow(rtcNow) && rtcNow >= 1704067200) now = rtcNow;
   struct tm timeinfo{};
   localtime_r(&now, &timeinfo);
   const bool hasValidDate = (timeinfo.tm_year + 1900 >= 2024);
@@ -311,8 +314,7 @@ void DailyVerseActivity::selectInitialVerse() {
 
 void DailyVerseActivity::onEnter() {
   Activity::onEnter();
-  initSource();
-  selectInitialVerse();
+  loadDaily();
   requestUpdate();
 }
 

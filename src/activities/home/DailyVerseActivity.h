@@ -5,7 +5,9 @@
 
 #include "activities/Activity.h"
 
-class DailyVerseActivity final : public Activity {
+// Shared SD/built-in verse source for the reader and retained sleep dashboard.
+class DailyVerseSource {
+ protected:
   uint32_t sdFileSize = 0;
   uint32_t currentOffset = 0;
   uint32_t nextOffset = 0;
@@ -23,6 +25,14 @@ class DailyVerseActivity final : public Activity {
   void parseLine(const std::string& line);
   void selectInitialVerse();
 
+ public:
+  void loadDaily() { initSource(); selectInitialVerse(); }
+  const std::string& reference() const { return currentRef; }
+  const std::string& thai() const { return currentText1; }
+  const std::string& english() const { return currentText2; }
+};
+
+class DailyVerseActivity final : public Activity, private DailyVerseSource {
  public:
   explicit DailyVerseActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("DailyVerse", renderer, mappedInput) {}
