@@ -29,6 +29,24 @@ class BibleEpubTest(unittest.TestCase):
                 self.assertIn("English & text", "".join(ET.fromstring(z.read("OEBPS/c1.xhtml")).itertext()))
                 self.assertIn("OEBPS/c2.xhtml", z.namelist())
 
+    def test_plan_partitions_and_anchors(self):
+        books = {"OT": {"Genesis": {1: [(i, "ไทย", "English") for i in range(1, 41)]}},
+                 "NT": {"John": {1: [(i, "ไทย", "English") for i in range(1, 41)]}}}
+        groups = module.plan_groups(books, 30)
+        self.assertEqual(len(groups), 30)
+        self.assertEqual(sum(map(len, groups)), 80)
+        self.assertEqual(len({(r[0],r[1],r[2]) for g in groups for r in g}), 80)
+        self.assertLessEqual(max(map(len,groups))-min(map(len,groups)),1)
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "plan30.epub"
+            module.build_epub(p, "Bible - 30 Day Plan", {}, "both", plan=groups)
+            with zipfile.ZipFile(p) as z:
+                self.assertIn("OEBPS/c30.xhtml", z.namelist())
+                self.assertNotIn("OEBPS/c31.xhtml", z.namelist())
+                for name in z.namelist()[1:]:
+                    ET.fromstring(z.read(name))
+                self.assertIn("Genesis 1:1", z.read("OEBPS/c1.xhtml").decode())
+
     def test_duplicate_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "input.tsv"

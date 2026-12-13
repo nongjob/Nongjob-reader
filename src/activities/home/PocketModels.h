@@ -27,6 +27,11 @@ struct OX {
     cells[index]=player; return true;
   }
   // Win or block immediately, then center/corners/edges.
+  bool valid() const {
+    int x=0,o=0;
+    for(auto c:cells){if(c>2)return false;x+=c==1;o+=c==2;}
+    return x>=o && x<=o+1 && (outcome()!=1 || x==o+1) && (outcome()!=2 || x==o);
+  }
   void reply() {
     if(outcome()) return;
     for(uint8_t p:{2,1}) for(int i=0;i<9;++i) if(!cells[i]) {
@@ -59,6 +64,20 @@ struct Blackjack {
     hidden=deck[next++]; dealer.add(hidden);
     if(player.total==21||dealer.total==21) settle();
   }
+  bool restore(const std::array<uint8_t,52>& cards, uint8_t hits, bool stood) {
+    if(hits>48)return false;
+    int count[14]{};
+    for(auto c:cards){if(c<1||c>13)return false;++count[c];}
+    for(int c=1;c<=13;++c)if(count[c]!=4)return false;
+    Blackjack b;
+    b.deck=cards;
+    b.player.add(b.deck[b.next++]);b.dealer.add(b.deck[b.next++]);
+    b.player.add(b.deck[b.next++]);b.hidden=b.deck[b.next++];b.dealer.add(b.hidden);
+    if(b.player.total==21||b.dealer.total==21)b.settle();
+    for(int i=0;i<hits;++i){if(b.outcome)return false;b.hit();}
+    if(stood&&!b.outcome)b.stand();
+    *this=b;return true;
+  }
   void settle() {
     if(player.total>21) outcome=2;
     else if(dealer.total>21||player.total>dealer.total) outcome=1;
@@ -70,7 +89,9 @@ struct Blackjack {
 struct Sudoku {
   std::array<uint8_t,81> cells{}, solution{};
   std::array<bool,81> fixed{};
+  uint8_t variant=0;
   void reset(unsigned seed) {
+    variant=seed%9;
     constexpr char puzzle[]="530070000600195000098000060800060003400803001700020006060000280000419005000080079";
     constexpr char answer[]="534678912672195348198342567859761423426853791713924856961537284287419635345286179";
     // Digit relabeling preserves the puzzle's unique solution.
@@ -78,6 +99,12 @@ struct Sudoku {
       const auto digit=[seed](char c){return static_cast<uint8_t>(c=='0'?0:1+(c-'1'+seed%9)%9);};
       cells[i]=digit(puzzle[i]);solution[i]=digit(answer[i]);fixed[i]=cells[i]!=0;
     }
+  }
+  bool restore(unsigned seed,const std::array<uint8_t,81>& values) {
+    if(seed>=9)return false;
+    Sudoku s;s.reset(seed);
+    for(int i=0;i<81;++i)if(values[i]>9||(s.fixed[i]&&values[i]!=s.cells[i]))return false;
+    s.cells=values;*this=s;return true;
   }
   bool cycle(int i){if(i<0||i>=81||fixed[i])return false;cells[i]=(cells[i]+1)%10;return true;}
   bool solved() const {return cells==solution;}

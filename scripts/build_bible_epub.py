@@ -7,7 +7,7 @@ The input must be in reading order. No translation text is bundled.
 import argparse
 import csv
 import html
-import itertools
+import hashlib
 import pathlib
 import zipfile
 from collections import OrderedDict
@@ -36,13 +36,31 @@ def read_rows(path):
             books[testament].setdefault(book, OrderedDict()).setdefault(chapter, []).append((verse, thai, english))
     return books
 
-def build_epub(output, title, books, language):
+def plan_groups(books, days):
+    """Partition canonical reading order into balanced daily verse counts.
+    Never duplicate or omit a verse; short inputs use fewer nonempty days."""
+    if days not in (30, 90, 365):
+        raise ValueError("Unsupported plan length")
+    rows = [(book, chapter, verse, thai, english)
+            for testament in ("OT", "NT")
+            for book, chapters in books[testament].items()
+            for chapter, verses in chapters.items()
+            for verse, thai, english in verses]
+    count = min(days, len(rows))
+    return [rows[i*len(rows)//count:(i+1)*len(rows)//count] for i in range(count)]
+
+def build_epub(output, title, books, language, plan=None):
     e = html.escape
     chapters = []
     for book, entries in books.items():
         for chapter, verses in entries.items():
             filename = f"c{len(chapters)+1}.xhtml"
             chapters.append((filename, book, chapter, verses))
+    if plan is not None:
+        chapters = [(f"c{i}.xhtml", "Day / วันที่", i,
+                     [(verse, thai, english, f"{book} {chapter}:{verse}")
+                      for book, chapter, verse, thai, english in rows])
+                    for i, rows in enumerate(plan, 1)]
     if not chapters:
         raise ValueError(f"No chapters for {title}")
     nav = []
@@ -55,8 +73,12 @@ def build_epub(output, title, books, language):
         for i, (filename, book, chapter, verses) in enumerate(chapters, 1):
             label = f"{book} {chapter}"
             body = [f"<h1>{e(label)}</h1>"]
-            for verse, thai, english in verses:
-                body.append(f'<p id="v{verse}"><strong>{verse}</strong> {e(thai if language != "en" else english)}</p>' if (thai if language != "en" else english) else f'<p id="v{verse}"><strong>{verse}</strong></p>')
+            for j, row in enumerate(verses, 1):
+                verse, thai, english = row[:3]
+                reference = row[3] if plan is not None else str(verse)
+                anchor = j if plan is not None else verse
+                primary = english if language == "en" else thai
+                body.append(f'<p id="v{anchor}"><strong>{e(reference)}</strong> {e(primary)}</p>')
                 if language == "both" and english:
                     body.append(f'<p xml:lang="en">{e(english)}</p>')
             z.writestr("OEBPS/"+filename, '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+e(label)+'</title></head><body>'+"".join(body)+"</body></html>")
@@ -65,7 +87,7 @@ def build_epub(output, title, books, language):
             manifest.append(f'<item id="c{i}" href="{filename}" media-type="application/xhtml+xml"/>')
             spine.append(f'<itemref idref="c{i}"/>')
         lang = "en" if language == "en" else "th"
-        uid = "nongjob-bible-"+("old" if "Old" in title else "new")+"-"+language
+        uid = "nongjob-bible-"+hashlib.sha256((title+"-"+language).encode()).hexdigest()[:24]
         z.writestr("OEBPS/nav.xhtml", '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>'+"".join(nav)+"</ol></nav></body></html>")
         z.writestr("OEBPS/toc.ncx", '<?xml version="1.0" encoding="UTF-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="'+uid+'"/></head><docTitle><text>'+e(title)+'</text></docTitle><navMap>'+"".join(ncx)+"</navMap></ncx>")
         z.writestr("OEBPS/content.opf", '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">'+uid+'</dc:identifier><dc:title>'+e(title)+'</dc:title><dc:language>'+lang+'</dc:language><meta property="dcterms:modified">2026-12-14T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'+"".join(manifest)+'</manifest><spine toc="ncx">'+"".join(spine)+"</spine></package>")
@@ -75,6 +97,7 @@ def main():
     parser.add_argument("input", type=pathlib.Path)
     parser.add_argument("output", type=pathlib.Path)
     parser.add_argument("--language", choices=("th","en","both"), default="both")
+    parser.add_argument("--plans", action="store_true", help="Also generate independent 30/90/365-day EPUBs")
     args = parser.parse_args()
     books = read_rows(args.input)
     if not books["OT"] or not books["NT"]:
@@ -82,6 +105,11 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     for key, title, filename in (("OT","Bible - Old Testament","old.epub"),("NT","Bible - New Testament","new.epub")):
         build_epub(args.output / filename, title, books[key], args.language)
+    if args.plans:
+        for days in (30, 90, 365):
+            groups = plan_groups(books, days)
+            build_epub(args.output / f"plan{days}.epub", f"Bible - {days} Day Plan",
+                       {}, args.language, plan=groups)
 
 if __name__ == "__main__":
     main()

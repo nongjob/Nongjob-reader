@@ -20,15 +20,31 @@ constexpr int placeCount=sizeof(places)/sizeof(places[0]);
 }
 void PocketCompanionActivity::loadScores(){
   std::string raw;JsonDocument d;
-  if(Storage.readFileToString("PKT",SCORES,512,raw)&&!deserializeJson(d,raw))
-    for(int i=0;i<3;++i) wins[i]=std::min<uint32_t>(d["wins"][i]|0u,999999u);
+  if(!Storage.readFileToString("PKT",SCORES,2048,raw)||deserializeJson(d,raw))return;
+  for(int i=0;i<3;++i) wins[i]=std::min<uint32_t>(d["wins"][i]|0u,999999u);
+  if(d["version"]!=1)return;
+  auto readArray=[](JsonArrayConst data,auto& target){
+    if(data.size()!=target.size())return false;
+    for(size_t i=0;i<target.size();++i){if(!data[i].is<uint8_t>())return false;target[i]=data[i].as<uint8_t>();}
+    return true;
+  };
+  if(readArray(d["ox"].as<JsonArrayConst>(),ox.cells)&&ox.valid())oxReady=true;
+  std::array<uint8_t,52> deck{};
+  if(readArray(d["deck"].as<JsonArrayConst>(),deck)&&d["hits"].is<uint8_t>()&&d["stood"].is<bool>())
+    bjReady=blackjack.restore(deck,d["hits"].as<uint8_t>(),d["stood"].as<bool>());
+  std::array<uint8_t,81> cells{};
+  if(readArray(d["sudoku"].as<JsonArrayConst>(),cells)&&d["variant"].is<uint8_t>())
+    sudokuReady=sudoku.restore(d["variant"].as<uint8_t>(),cells);
 }
 void PocketCompanionActivity::saveScores(){
-  JsonDocument d;for(auto n:wins)d["wins"].add(n);
+  JsonDocument d;d["version"]=1;for(auto n:wins)d["wins"].add(n);
+  if(oxReady)for(auto c:ox.cells)d["ox"].add(c);
+  if(bjReady){for(auto c:blackjack.deck)d["deck"].add(c);d["hits"]=blackjack.player.count-2;d["stood"]=blackjack.outcome!=0;}
+  if(sudokuReady){d["variant"]=sudoku.variant;for(auto c:sudoku.cells)d["sudoku"].add(c);}
   String raw;serializeJson(d,raw);
   saved=Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile(TMP,raw)&&Storage.replaceFile(TMP,SCORES);
 }
-void PocketCompanionActivity::recordWin(int i){if(wins[i]<999999)++wins[i];saveScores();}
+void PocketCompanionActivity::recordWin(int i){if(wins[i]<999999)++wins[i];}
 void PocketCompanionActivity::onEnter(){Activity::onEnter();loadScores();requestUpdate();}
 void PocketCompanionActivity::enter(View v){
   view=v;cursor=0;
@@ -38,9 +54,9 @@ void PocketCompanionActivity::enter(View v){
     if(hasDate){todayYear=year=local.tm_year+1900;todayMonth=month=local.tm_mon+1;todayDay=local.tm_mday;}
     if(v==View::Stats){auto s=readingSessionLog::recentSummary(now);todaySeconds=s.todaySeconds;weekSeconds=s.weekSeconds;statsPartial=s.partial;}
   }
-  if(v==View::OX)ox={};
-  if(v==View::Blackjack)blackjack.reset([](unsigned n){return esp_random()%n;});
-  if(v==View::Sudoku)sudoku.reset(esp_random());
+  if(v==View::OX&&!oxReady){ox={};oxReady=true;saveScores();}
+  if(v==View::Blackjack&&!bjReady){blackjack.reset([](unsigned n){return esp_random()%n;});bjReady=true;if(blackjack.outcome==1)recordWin(1);saveScores();}
+  if(v==View::Sudoku&&!sudokuReady){sudoku.reset(esp_random());sudokuReady=true;saveScores();}
   requestUpdate();
 }
 void PocketCompanionActivity::loop(){
@@ -69,15 +85,15 @@ void PocketCompanionActivity::loop(){
       else cursor=(cursor+placeCount+delta)%placeCount;
       break;
     case View::OX:
-      if(ok){if(ox.outcome())ox={};else if(ox.play(cursor,1)){ox.reply();if(ox.outcome()==1)recordWin(0);}}
+      if(ok){if(ox.outcome()){ox={};saveScores();}else if(ox.play(cursor,1)){ox.reply();if(ox.outcome()==1)recordWin(0);saveScores();}}
       else cursor=(cursor+9+(up?-3:down?3:delta))%9;
       break;
     case View::Blackjack:
-      if(blackjack.outcome){if(ok)blackjack.reset([](unsigned n){return esp_random()%n;});}
-      else {if(ok)blackjack.hit();else if(right||down)blackjack.stand();if(blackjack.outcome==1)recordWin(1);}
+      if(blackjack.outcome){if(ok){blackjack.reset([](unsigned n){return esp_random()%n;});if(blackjack.outcome==1)recordWin(1);saveScores();}}
+      else if(ok||right||down){if(ok)blackjack.hit();else blackjack.stand();if(blackjack.outcome==1)recordWin(1);saveScores();}
       break;
     case View::Sudoku:
-      if(ok){if(sudoku.solved())sudoku.reset(esp_random());else if(sudoku.cycle(cursor)&&sudoku.solved())recordWin(2);}
+      if(ok){if(sudoku.solved()){sudoku.reset(esp_random());saveScores();}else if(sudoku.cycle(cursor)){if(sudoku.solved())recordWin(2);saveScores();}}
       else cursor=(cursor+81+(up?-9:down?9:delta))%81;
       break;
   }
@@ -148,6 +164,7 @@ void PocketCompanionActivity::render(RenderLock&&){
     center(blackjack.outcome==1?tr(STR_POCKET_WIN):blackjack.outcome==2?tr(STR_POCKET_LOSS):blackjack.outcome==3?tr(STR_POCKET_DRAW):tr(STR_POCKET_BJ_HINT));
   }
   const char* confirm=view==View::Calendar?"BE/CE":view==View::Blackjack?(blackjack.outcome?tr(STR_POCKET_NEW):tr(STR_POCKET_HIT)):tr(STR_SELECT);
+  if(!saved && view!=View::Location)renderer.drawCenteredText(UI_10_FONT_ID,bottom-renderer.getLineHeight(UI_10_FONT_ID),tr(STR_POCKET_SAVE_ERROR));
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),confirm,tr(STR_DIR_LEFT),view==View::Blackjack?tr(STR_POCKET_STAND):tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer();

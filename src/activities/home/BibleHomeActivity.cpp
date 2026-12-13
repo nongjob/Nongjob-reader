@@ -2,12 +2,14 @@
 
 #include <HalStorage.h>
 #include <I18n.h>
+#include <algorithm>
 #include "components/UITheme.h"
 #include "fontIds.h"
 
 namespace {
-constexpr const char* kPaths[] = {nullptr, "/bible/old.epub", "/bible/new.epub"};
-constexpr int kCount = 3;
+constexpr const char* kPaths[] = {nullptr, "/bible/old.epub", "/bible/new.epub",
+                                  "/bible/plan30.epub", "/bible/plan90.epub", "/bible/plan365.epub"};
+constexpr int kCount = sizeof(kPaths) / sizeof(kPaths[0]);
 }
 void BibleHomeActivity::onEnter() {
   Activity::onEnter();
@@ -51,11 +53,15 @@ void BibleHomeActivity::render(RenderLock&&) {
   const int bottom = renderer.getScreenHeight() - m.buttonHintsHeight - m.verticalSpacing;
   GUI.drawHeader(renderer, Rect{0, m.topPadding, renderer.getScreenWidth(), m.headerHeight},
                  tr(STR_BIBLE_HOME), nullptr, false);
-  const char* labels[] = {tr(STR_DAILY_VERSE), tr(STR_BIBLE_OLD), tr(STR_BIBLE_NEW)};
+  const char* labels[] = {tr(STR_DAILY_VERSE), tr(STR_BIBLE_OLD), tr(STR_BIBLE_NEW),
+                          tr(STR_BIBLE_PLAN30), tr(STR_BIBLE_PLAN90), tr(STR_BIBLE_PLAN365)};
+  const int rowHeight = std::max(1, GUI.getMenuRowHeight(renderer) + m.menuSpacing);
+  const int visible = std::max(1, std::min(kCount, (bottom-top-2*renderer.getLineHeight(UI_10_FONT_ID))/rowHeight));
+  const int first = std::max(0,std::min(selected-visible/2,kCount-visible));
   GUI.drawButtonMenu(renderer, Rect{content.x, top, content.width,
                      bottom - top - 2 * renderer.getLineHeight(UI_10_FONT_ID)},
-                     kCount, selected,
-                     [&labels](int i) { return std::string(labels[i]); },
+                     visible, selected-first,
+                     [&labels,first](int i) { return std::string(labels[first+i]); },
                      [](int) { return UIIcon::Book; });
   if (missing) {
     const auto lines = renderer.wrappedText(UI_10_FONT_ID, tr(STR_BIBLE_MISSING), content.width - 16, 2);

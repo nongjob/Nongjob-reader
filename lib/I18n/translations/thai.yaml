@@ -556,3 +556,7 @@ STR_POCKET_BJ_HINT: "เลือกเพื่อจั่ว ขวาเพ�
 STR_POCKET_NEW: "เริ่มใหม่"
 STR_POCKET_HIT: "จั่ว"
 STR_POCKET_STAND: "หยุด"
+
+STR_BIBLE_PLAN30: "แผนอ่าน 30 วัน"
+STR_BIBLE_PLAN90: "แผนอ่าน 90 วัน"
+STR_BIBLE_PLAN365: "แผนอ่าน 365 วัน"

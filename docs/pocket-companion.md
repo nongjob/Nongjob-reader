@@ -11,5 +11,7 @@ OX: move selection and Confirm to play X; computer replies. Confirm after a
 result starts new board. Blackjack: Confirm hit, right stand, no money or bets.
 Sudoku: move selection, Confirm cycles editable digit (0 clears); one base
 puzzle with digit permutations. Fixed cells have underline. Win counters saved
-in /.crosspoint/pocket-scores.json. Current game is not persisted across exit.
+in /.crosspoint/pocket-scores.json. Version 1 of the same score file also saves game state after moves/new games.
+Invalid saved states are ignored; cursor position is not persisted. Game data
+is not written merely for navigation. No guarantee against SD corruption.
 No background timers, new network wakeups, or large resident cache.

@@ -5,3 +5,14 @@ TEST(PocketOX, BlocksAndDetectsWin){pocket::OX b;ASSERT_TRUE(b.play(0,1));ASSERT
 TEST(PocketBlackjack, SoftAce){pocket::Hand h;h.add(1);h.add(9);EXPECT_EQ(h.total,20);h.add(5);EXPECT_EQ(h.total,15);h.add(1);EXPECT_EQ(h.total,16);}
 TEST(PocketBlackjack, DeckAndStand){pocket::Blackjack b;b.reset([](unsigned n){return n-1;});int count[14]{};for(auto c:b.deck)++count[c];for(int c=1;c<=13;++c)EXPECT_EQ(count[c],4);b.stand();EXPECT_NE(b.outcome,0);}
 TEST(PocketSudoku, FixedAndSolved){pocket::Sudoku s;s.reset(3);EXPECT_FALSE(s.cycle(0));EXPECT_TRUE(s.cycle(2));EXPECT_FALSE(s.solved());s.cells=s.solution;EXPECT_TRUE(s.solved());for(int row=0;row<9;++row){unsigned mask=0;for(int col=0;col<9;++col)mask|=1u<<s.cells[row*9+col];EXPECT_EQ(mask,0x3feu);}}
+
+TEST(PocketResume, RejectsInvalidAndRestoresBoard) {
+  pocket::OX ox; ox.cells[0]=2; EXPECT_FALSE(ox.valid());ox.cells[0]=1;EXPECT_TRUE(ox.valid());
+  pocket::Sudoku s;s.reset(4);auto cells=s.cells;cells[0]=0;EXPECT_FALSE(s.restore(4,cells));cells=s.cells;cells[2]=6;EXPECT_TRUE(s.restore(4,cells));EXPECT_EQ(s.cells[2],6);
+}
+TEST(PocketResume, ReplaysBlackjack) {
+  pocket::Blackjack b;b.reset([](unsigned n){return n-1;});b.hit();b.stand();
+  pocket::Blackjack restored;ASSERT_TRUE(restored.restore(b.deck,b.player.count-2,b.outcome!=0));
+  EXPECT_EQ(restored.outcome,b.outcome);EXPECT_EQ(restored.player.total,b.player.total);EXPECT_EQ(restored.dealer.total,b.dealer.total);
+  auto corrupt=b.deck;corrupt[0]=0;EXPECT_FALSE(restored.restore(corrupt,0,false));
+}

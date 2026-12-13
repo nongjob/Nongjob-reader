@@ -13,6 +13,7 @@ class PocketCompanionActivity final : public Activity {
   uint32_t wins[3]{};
   uint32_t todaySeconds=0,weekSeconds=0;
   bool statsPartial=false;
+  bool oxReady=false,bjReady=false,sudokuReady=false;
   void loadScores();
   void saveScores();
   void enter(View);

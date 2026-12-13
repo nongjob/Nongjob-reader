@@ -723,3 +723,7 @@ STR_POCKET_BJ_HINT: "Select: hit / Right: stand"
 STR_POCKET_NEW: "New"
 STR_POCKET_HIT: "Hit"
 STR_POCKET_STAND: "Stand"
+
+STR_BIBLE_PLAN30: "30-day reading plan"
+STR_BIBLE_PLAN90: "90-day reading plan"
+STR_BIBLE_PLAN365: "365-day reading plan"

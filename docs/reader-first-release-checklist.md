@@ -42,3 +42,10 @@ on SD; game resume, full history/goals/streaks and more Sudoku puzzles remain
 pending. Weather retains manual custom location until user explicitly selects
 a preset; no new background network task; older 3-day caches still work.
 UI and heap/device testing pending; five pure model tests added.
+
+## Bible plan and game resume increment
+30/90/365-day sequential Bible EPUB plans, independent reader progress,
+menu access and generator tests added. Full licensed translation still
+required; no automatic day-completion tracker, verse search or native notes.
+Game state is saved with scores after moves and restored with range/deck/fixed
+cell validation. Two host restore tests added. CI and hardware gates pending.
