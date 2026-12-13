@@ -71,3 +71,23 @@ TEST(RaiseAboveBase, CentreRaisedBehaviourUnchanged) {
   // Below-baseline mark (kasra, cedilla): stays at font-native position.
   EXPECT_EQ(raiseAboveBase(Anchor::CenterRaised, 2, 4, 12), 0);
 }
+
+TEST(ThaiCluster, ToneClearsUpperVowelAndResetsForNextBase) {
+  using namespace combiningMark;
+  for(uint32_t vowel : {0x0E31u,0x0E34u,0x0E35u,0x0E36u,0x0E37u}) {
+    const int first=clusterRaise(0x0E01,vowel,Anchor::CenterRaised,16,3,12,12);
+    const int top=clusterTop(0x0E01,vowel,16,first,12);
+    for(uint32_t tone : {0x0E48u,0x0E49u,0x0E4Au,0x0E4Bu}) {
+      const int raise=clusterRaise(0x0E01,tone,Anchor::CenterRaised,16,3,12,top);
+      EXPECT_GE(16+raise-3,top+MIN_GAP_PX);
+      EXPECT_EQ(clusterRaise(0x0E02,tone,Anchor::CenterRaised,16,3,12,12),0);
+    }
+  }
+}
+TEST(ThaiCluster, LowerMarksAndOtherScriptsDoNotAccumulate) {
+  using namespace combiningMark;
+  EXPECT_EQ(clusterTop(0x0E01,0x0E38,18,0,12),12);
+  EXPECT_EQ(clusterRaise(0x0E01,0x0E38,Anchor::CenterRaised,2,4,12,22),0);
+  EXPECT_EQ(clusterRaise('a',0x0301,Anchor::CenterRaised,16,3,12,22),0);
+  EXPECT_EQ(clusterTop('a',0x0301,16,0,12),12);
+}

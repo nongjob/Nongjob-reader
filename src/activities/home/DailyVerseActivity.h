@@ -33,6 +33,7 @@ class DailyVerseSource {
 };
 
 class DailyVerseActivity final : public Activity, private DailyVerseSource {
+  int page_=0, pageCount_=1;
  public:
   explicit DailyVerseActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("DailyVerse", renderer, mappedInput) {}

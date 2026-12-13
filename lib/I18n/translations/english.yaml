@@ -699,7 +699,7 @@ STR_BIBLE_OLD: "Old Testament"
 STR_BIBLE_NEW: "New Testament"
 STR_BIBLE_MISSING: "Bible EPUB missing. See setup guide."
 
-STR_POCKET_HOME: "Pocket Companion"
+STR_POCKET_HOME: "Games & tools"
 STR_POCKET_CALENDAR: "Calendar"
 STR_POCKET_WEATHER: "Weather"
 STR_POCKET_STATS: "Reading time"

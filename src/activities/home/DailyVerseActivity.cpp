@@ -7,8 +7,10 @@
 #include <I18n.h>
 #include <esp_random.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <ctime>
+#include <iterator>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -315,6 +317,7 @@ void DailyVerseSource::selectInitialVerse() {
 void DailyVerseActivity::onEnter() {
   Activity::onEnter();
   loadDaily();
+  page_=0;
   requestUpdate();
 }
 
@@ -331,6 +334,7 @@ void DailyVerseActivity::loop() {
     } else {
       loadBuiltinVerse(builtinIndex - 1);
     }
+    page_=0;
     requestUpdate();
     return;
   }
@@ -342,11 +346,14 @@ void DailyVerseActivity::loop() {
     } else {
       loadBuiltinVerse(builtinIndex + 1);
     }
+    page_=0;
     requestUpdate();
     return;
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if(page_+1<pageCount_){++page_;requestUpdate();return;}
+    page_=0;
     if (usingSdFile) {
       loadSdRandomVerse();
     } else {
@@ -362,69 +369,39 @@ void DailyVerseActivity::loop() {
 
 void DailyVerseActivity::render(RenderLock&&) {
   renderer.clearScreen();
-
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-  const Rect content = UITheme::getInstance().getContentArea(renderer);
-  const int x = content.x + metrics.contentSidePadding;
-  const int contentWidth = content.width - 2 * metrics.contentSidePadding;
-
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_DAILY_VERSE), nullptr,
-                 false);
-
-  int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing * 2;
-  const int maxY = pageHeight - metrics.buttonHintsHeight - metrics.verticalSpacing;
-
-  const bool isLongVerse = (currentText1.size() + currentText2.size()) > 550;
-  const int primaryFont = isLongVerse ? UI_10_FONT_ID : UI_12_FONT_ID;
-  const int smallLineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const int bodyLineHeight = renderer.getLineHeight(primaryFont);
-
-  std::string refLine;
-  if (usingSdFile) {
-    refLine = currentRef.empty() ? "Bible" : currentRef;
-  } else {
-    char headerBuf[32];
-    snprintf(headerBuf, sizeof(headerBuf), "%d / %d", builtinIndex + 1, BUILTIN_VERSE_COUNT);
-    refLine = headerBuf;
-    if (!currentRef.empty()) {
-      refLine += "  |  ";
-      refLine += currentRef;
-    }
+  const auto& m=UITheme::getInstance().getMetrics();
+  const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
+  const int x=safe.x+12, width=safe.width-24;
+  const int small=renderer.getLineHeight(UI_10_FONT_ID);
+  const int line=renderer.getLineHeight(UI_12_FONT_ID)+4;
+  int y=safe.y+m.topPadding+m.headerHeight+8;
+  const int bottom=safe.y+safe.height-8;
+  GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},
+                 tr(STR_DAILY_VERSE),nullptr,false);
+  const auto ref=currentRef.empty()?std::string(tr(STR_BIBLE_HOME)):currentRef;
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,2*small},UI_10_FONT_ID,ref.c_str(),2);
+  y+=2*small+8;
+  renderer.drawLine(x,y,x+width,y,1,true);
+  y+=10;
+  // Both languages use the larger UI face; never shrink long verses.
+  // Source records are bounded to 2560 bytes. Paginate wrapped lines
+  // instead of silently clipping at the bottom of the screen.
+  auto lines=renderer.wrappedText(UI_12_FONT_ID,currentText1.c_str(),width,256);
+  if(!currentText2.empty()){
+    if(!lines.empty())lines.emplace_back("");
+    auto english=renderer.wrappedText(UI_12_FONT_ID,currentText2.c_str(),width,256);
+    lines.insert(lines.end(),std::make_move_iterator(english.begin()),std::make_move_iterator(english.end()));
   }
-
-  auto refLines = renderer.wrappedText(UI_10_FONT_ID, refLine.c_str(), contentWidth, 2);
-  for (const auto& line : refLines) {
-    if (y + smallLineHeight > maxY) break;
-    renderer.drawText(UI_10_FONT_ID, x, y, line.c_str());
-    y += smallLineHeight;
+  const int perPage=std::max(1,(bottom-y-small-4)/std::max(1,line));
+  pageCount_=std::max(1,(static_cast<int>(lines.size())+perPage-1)/perPage);
+  page_=std::clamp(page_,0,pageCount_-1);
+  for(int i=page_*perPage;i<static_cast<int>(lines.size())&&i<(page_+1)*perPage&&y+line<=bottom-small;++i){
+    renderer.drawText(UI_12_FONT_ID,x,y,lines[i].c_str());
+    y+=line;
   }
-
-  y += metrics.verticalSpacing * 2;
-
-  if (!currentText1.empty()) {
-    auto lines1 = renderer.wrappedText(primaryFont, currentText1.c_str(), contentWidth, 16);
-    for (const auto& line : lines1) {
-      if (y + bodyLineHeight > maxY) break;
-      renderer.drawText(primaryFont, x, y, line.c_str());
-      y += bodyLineHeight;
-    }
-  }
-
-  if (!currentText2.empty()) {
-    y += metrics.verticalSpacing * 2;
-    auto lines2 = renderer.wrappedText(UI_10_FONT_ID, currentText2.c_str(), contentWidth, 12);
-    for (const auto& line : lines2) {
-      if (y + smallLineHeight > maxY) break;
-      renderer.drawText(UI_10_FONT_ID, x, y, line.c_str());
-      y += smallLineHeight;
-    }
-  }
-
-  const auto labels =
-      mappedInput.mapLabels(tr(STR_BACK), tr(STR_VERSE_RANDOM), tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-
+  char page[32];snprintf(page,sizeof(page),"%d / %d",page_+1,pageCount_);
+  UITheme::drawCenteredText(renderer,Rect{x,bottom-small,width,small},UI_10_FONT_ID,bottom-small,page);
+  const auto labels=mappedInput.mapLabels(tr(STR_BACK),page_+1<pageCount_?tr(STR_NEXT_PAGE):tr(STR_VERSE_RANDOM),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
+  GUI.drawButtonHints(renderer,labels.btn1,labels.btn2,labels.btn3,labels.btn4);
   renderer.displayBuffer();
 }

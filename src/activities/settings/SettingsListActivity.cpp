@@ -8,6 +8,7 @@
 
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
+#include "activities/home/PocketCompanionActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
@@ -54,6 +55,10 @@ void SettingsListActivity::rebuildRows() {
     item.icon = fui::bitmapFromIcon(*SECTION_ICONS[i]);
     item.actionValue = static_cast<int16_t>(i);
   }
+  auto& games=rowItems_.back();
+  games.label=tr(STR_POCKET_HOME);
+  games.icon=fui::bitmapFromIcon(icon_settings_32);
+  games.actionValue=static_cast<int16_t>(SETTINGS_SECTION_COUNT);
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {
@@ -82,6 +87,12 @@ void SettingsListActivity::activateIndex(const int index) {
   // The section screen replaces this one; a lingering flash would gray an
   // unrelated element on return.
   app.clearTapFlash();
+  if(index==static_cast<int>(SETTINGS_SECTION_COUNT)){
+    auto activity=makeUniqueNoThrow<PocketCompanionActivity>(renderer,mappedInput);
+    if(activity)startActivityForResult(std::move(activity),[this](const ActivityResult&){requestUpdate();});
+    else LOG_ERR("SETTINGS","OOM: games and tools");
+    return;
+  }
   openSection(static_cast<SettingsSection>(index));
 }
 

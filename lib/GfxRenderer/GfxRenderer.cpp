@@ -813,6 +813,7 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
   int lastBaseLeft = 0;
   int lastBaseWidth = 0;
   int lastBaseTop = 0;
+  int lastUpperTop = 0;
   int32_t prevAdvanceFP = 0;  // 12.4 fixed-point: prev glyph's advance + next kern for snap
 
   const int smallFontId = (style & EpdFontFamily::SMALL_CAPS) ? smallCapsFontId(resolvedFontId) : 0;
@@ -856,7 +857,9 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
       if (!combiningGlyph) continue;
       const auto anchor = combiningMark::anchorFor(cp);
       const int raiseBy =
-          combiningMark::raiseAboveBase(anchor, combiningGlyph->top, combiningGlyph->height, lastBaseTop);
+          combiningMark::clusterRaise(prevCp, cp, anchor, combiningGlyph->top, combiningGlyph->height,
+                                      lastBaseTop, lastUpperTop);
+      lastUpperTop = combiningMark::clusterTop(prevCp, cp, combiningGlyph->top, raiseBy, lastUpperTop);
       const int combiningX = combiningMark::anchorOver(anchor, lastBaseX, lastBaseLeft, lastBaseWidth,
                                                        combiningGlyph->left, combiningGlyph->width);
       renderCharImpl<TextRotation::None>(*this, renderMode, font, cp, combiningX, yPos - raiseBy, black, style);
@@ -892,6 +895,7 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
     lastBaseLeft = glyph ? glyph->left : 0;
     lastBaseWidth = glyph ? glyph->width : 0;
     lastBaseTop = glyph ? glyph->top : 0;
+    lastUpperTop = lastBaseTop;
     // 12.4 fixed-point, scaled with a scaled glyph so the cursor moves by the space it occupies.
     prevAdvanceFP =
         scaledGlyph::advanceFP(shaped.advanceOr(glyph ? glyph->advanceX : 0), isSupSub, isSmallCap, fromSmallFont);
@@ -2180,8 +2184,20 @@ std::vector<std::string> GfxRenderer::wrappedText(const int fontId, const char* 
       // requeue the rest to keep wrapping.
       size_t fit = 0;
       while (fit < word.size()) {
-        size_t next = fit + 1;
-        while (next < word.size() && (static_cast<unsigned char>(word[next]) & 0xC0) == 0x80) next++;
+        const auto* cursor = reinterpret_cast<const uint8_t*>(word.c_str()+fit);
+        uint32_t previous = utf8NextCodepoint(&cursor);
+        size_t next = cursor - reinterpret_cast<const uint8_t*>(word.c_str());
+        if(next<=fit)next=fit+1;
+        // Do not split a Thai consonant from its vowels/tone marks when
+        // breaking a long unspaced phrase in a UI text box.
+        while(next<word.size()){
+          const auto* following = reinterpret_cast<const uint8_t*>(word.c_str()+next);
+          const uint32_t cp = utf8NextCodepoint(&following);
+          if(indic::thaiBoundaryAllowed(previous,cp))break;
+          const size_t end=following-reinterpret_cast<const uint8_t*>(word.c_str());
+          if(end<=next)break;
+          next=end;previous=cp;
+        }
         if (fit > 0 && getTextWidth(fontId, word.substr(0, next).c_str(), style) > maxWidth) break;
         fit = next;
       }
@@ -2723,6 +2739,7 @@ void GfxRenderer::drawTextRotated90CW(const int fontId, const int x, const int y
   int lastBaseLeft = 0;
   int lastBaseWidth = 0;
   int lastBaseTop = 0;
+  int lastUpperTop = 0;
   int32_t prevAdvanceFP = 0;  // 12.4 fixed-point: prev glyph's advance + next kern for snap
 
   uint32_t cp;
@@ -2745,7 +2762,9 @@ void GfxRenderer::drawTextRotated90CW(const int fontId, const int x, const int y
       if (!combiningGlyph) continue;
       const auto anchor = combiningMark::anchorFor(cp);
       const int raiseBy =
-          combiningMark::raiseAboveBase(anchor, combiningGlyph->top, combiningGlyph->height, lastBaseTop);
+          combiningMark::clusterRaise(prevCp, cp, anchor, combiningGlyph->top, combiningGlyph->height,
+                                      lastBaseTop, lastUpperTop);
+      lastUpperTop = combiningMark::clusterTop(prevCp, cp, combiningGlyph->top, raiseBy, lastUpperTop);
       const int combiningX = x - raiseBy;
       const int combiningY = combiningMark::anchorOverRotated90CW(anchor, lastBaseY, lastBaseLeft, lastBaseWidth,
                                                                   combiningGlyph->left, combiningGlyph->width);
@@ -2770,6 +2789,7 @@ void GfxRenderer::drawTextRotated90CW(const int fontId, const int x, const int y
     lastBaseLeft = glyph ? glyph->left : 0;
     lastBaseWidth = glyph ? glyph->width : 0;
     lastBaseTop = glyph ? glyph->top : 0;
+    lastUpperTop = lastBaseTop;
     prevAdvanceFP = shaped.advanceOr(glyph ? glyph->advanceX : 0);  // 12.4 fixed-point
 
     // Text x runs along screen -y and text y along screen +x.

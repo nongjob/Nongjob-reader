@@ -183,7 +183,13 @@ void BibleSearchActivity::render(RenderLock&&){
       draw(note_.empty()?tr(STR_BIBLE_FAVORITE):tr(STR_BIBLE_NOTE),1);
       if(!note_.empty())draw(note_,3);
     }
-    draw(std::string(body),std::max(0,(bottom-y)/lh-1));
+    const int bodyLine=renderer.getLineHeight(UI_12_FONT_ID)+3;
+    const int maxBody=std::max(0,(bottom-y-lh)/std::max(1,bodyLine));
+    if(maxBody>0){
+      for(const auto& line:renderer.wrappedText(UI_12_FONT_ID,std::string(body).c_str(),width,maxBody)){
+        renderer.drawText(UI_12_FONT_ID,x,y,line.c_str());y+=bodyLine;
+      }
+    }
     draw(saveStatus_==1?tr(STR_BIBLE_SAVE_OK):saveStatus_==-1?tr(STR_BIBLE_SAVE_FAILED):tr(STR_BIBLE_PREVIEW),1);
   }else{
     const char* msg=state_==State::More?tr(STR_BIBLE_MORE_SCAN):state_==State::End?tr(STR_BIBLE_END_SCAN):state_==State::Missing?tr(STR_BIBLE_SEARCH_MISSING):state_==State::Error?tr(STR_BIBLE_SEARCH_ERROR):tr(STR_BIBLE_ENTER_SEARCH);

@@ -115,6 +115,24 @@ constexpr int raiseAboveBase(const Anchor anchor, const int markTop, const int m
   return (gap < MIN_GAP_PX) ? (MIN_GAP_PX - gap) : 0;
 }
 
+// Thai bitmap fallback: keep track of the upper edge of already painted
+// upper marks in the current cluster. The next tone mark must clear that
+// edge, not just the base consonant. Shaped GPOS glyphs bypass this path.
+constexpr bool thaiUpperMark(uint32_t cp) {
+  return cp == 0x0E31 || (cp >= 0x0E34 && cp <= 0x0E37) ||
+         (cp >= 0x0E47 && cp <= 0x0E4E);
+}
+constexpr bool thaiBase(uint32_t cp) { return cp >= 0x0E01 && cp <= 0x0E2E; }
+constexpr int clusterRaise(uint32_t baseCp, uint32_t markCp, Anchor anchor,
+                           int markTop, int markHeight, int baseTop, int upperTop) {
+  const int reference = thaiBase(baseCp) && thaiUpperMark(markCp) && upperTop > baseTop ? upperTop : baseTop;
+  return raiseAboveBase(anchor, markTop, markHeight, reference);
+}
+constexpr int clusterTop(uint32_t baseCp, uint32_t markCp, int markTop, int raise, int upperTop) {
+  const int top = markTop + raise;
+  return thaiBase(baseCp) && thaiUpperMark(markCp) && top > upperTop ? top : upperTop;
+}
+
 }  // namespace combiningMark
 
 /// GCC/Clang (the ESP32 firmware toolchain) pack structs with __attribute__((packed)).
