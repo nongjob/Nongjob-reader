@@ -135,7 +135,7 @@ void EpubSearchActivity::render(RenderLock&&){
   const int lh=renderer.getLineHeight(UI_10_FONT_ID);
   GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},tr(STR_BOOK_SEARCH),nullptr,false);
   char status[96];
-  snprintf(status,sizeof(status),"%s %d/%d | %d",tr(done?STR_BOOK_SEARCH_DONE:STR_BOOK_SEARCH_SCAN),scanned,total,count);
+  snprintf(status,sizeof(status),"%s %d/%d | %d",(done ? tr(STR_BOOK_SEARCH_DONE) : tr(STR_BOOK_SEARCH_SCAN)),scanned,total,count);
   renderer.drawCenteredText(UI_10_FONT_ID,y,status);y+=lh+4;
   if(skipped||limited){renderer.drawCenteredText(UI_10_FONT_ID,y,tr(STR_BOOK_SEARCH_PARTIAL));y+=lh+4;}
   if(done&&!count)renderer.drawCenteredText(UI_10_FONT_ID,y,tr(STR_BOOK_SEARCH_EMPTY));
