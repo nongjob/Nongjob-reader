@@ -1,6 +1,7 @@
 #include "HomeActivity.h"
 
 #include <Bitmap.h>
+#include <BoardConfig.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -19,6 +20,8 @@
 #include <vector>
 
 #include "CrossPointSettings.h"
+#include "ModernHomeLayout.h"
+#include "PocketCompanionActivity.h"
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
@@ -28,6 +31,21 @@
 #include "fontIds.h"
 #include "util/BookProgress.h"
 
+namespace {
+modern_home::Layout modernLayout(GfxRenderer& renderer, bool coverGrid, bool hasSlot) {
+  const auto& m = UITheme::getInstance().getMetrics();
+  if (coverGrid || BoardConfig::hasTouch() || renderer.getScreenWidth() >= renderer.getScreenHeight() ||
+      (SETTINGS.uiTheme != CrossPointSettings::LYRA && SETTINGS.uiTheme != CrossPointSettings::COVER_GRID)) return {};
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int top = m.homeTopPadding + m.homeCoverTileHeight + m.homeMenuTopOffset;
+  return {safe.x+m.contentSidePadding, top, safe.width-2*m.contentSidePadding,
+          safe.y+safe.height-top-m.verticalSpacing, hasSlot ? 8 : 7};
+}
+bool modernEnabled(GfxRenderer& renderer, bool coverGrid, bool hasSlot) {
+  return modernLayout(renderer, coverGrid, hasSlot).fits(renderer.getLineHeight(UI_10_FONT_ID));
+}
+}  // namespace
+
 int HomeActivity::getMenuItemCount() const {
   int count = coverGridUi ? 4 : 5;  // Daily Verse, File Browser, Library, File transfer, Settings
   if (!recentBooks.empty()) {
@@ -36,6 +54,7 @@ int HomeActivity::getMenuItemCount() const {
   if (slotItem() != HomeMenuItem::NONE) {
     count++;
   }
+  if (modernEnabled(renderer, !!coverGridUi, slotItem() != HomeMenuItem::NONE)) count += 2;
   return count;
 }
 
@@ -358,6 +377,19 @@ void HomeActivity::loop() {
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
+    if (modernEnabled(renderer, !!coverGridUi, slotItem() != HomeMenuItem::NONE)) {
+      const int baseCount = slotItem() == HomeMenuItem::NONE ? 5 : 6;
+      if (menuIndex == baseCount) {
+        auto pocket = makeUniqueNoThrow<PocketCompanionActivity>(renderer, mappedInput);
+        if (pocket) activityManager.pushActivity(std::move(pocket));
+        else LOG_ERR("HOME", "OOM: Pocket Companion");
+        return;
+      }
+      if (menuIndex == baseCount + 1) {
+        activityManager.goToSettings(SettingsSection::Reader);
+        return;
+      }
+    }
     switch (indexToMenuItem(menuIndex, slotItem(), !coverGridUi)) {
       case HomeMenuItem::DAILY_VERSE:
         onDailyVerseOpen();
@@ -457,6 +489,12 @@ void HomeActivity::loop() {
       const int bookCount = static_cast<int>(recentBooks.size());
       cycleBand(bookCount, getMenuItemCount() - bookCount, +1);
     });
+    return;
+  }
+
+  // Modern is button-only; never apply the legacy list's touch hitboxes to tiles.
+  if (modernEnabled(renderer, false, slotItem() != HomeMenuItem::NONE)) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) activateSelection();
     return;
   }
 
@@ -598,6 +636,21 @@ void HomeActivity::render(RenderLock&&) {
     menuIcons.insert(menuIcons.begin(), Book);
   }
 
+  const auto layout = modernLayout(renderer, false, slotItem() != HomeMenuItem::NONE);
+  if (layout.fits(renderer.getLineHeight(UI_10_FONT_ID))) {
+    menuItems.push_back(tr(STR_POCKET_HOME));
+    menuItems.push_back(tr(STR_CAT_READER));
+    const int selected = selectorIndex - static_cast<int>(recentBooks.size());
+    for (int i = 0; i < static_cast<int>(menuItems.size()); ++i) {
+      const auto tile = layout.tile(i);
+      const bool active = i == selected;
+      if (active) renderer.fillRect(tile.x, tile.y, tile.width, tile.height, true);
+      else renderer.drawRect(tile.x, tile.y, tile.width, tile.height);
+      UITheme::drawCenteredWrappedText(renderer,
+          Rect{tile.x+4, tile.y+2, tile.width-8, tile.height-4},
+          UI_10_FONT_ID, menuItems[i], 2, !active);
+    }
+  } else {
   GUI.drawButtonMenu(
       renderer,
       Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
@@ -607,6 +660,7 @@ void HomeActivity::render(RenderLock&&) {
       metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
       [&menuItems](int index) { return std::string(menuItems[index]); },
       [&menuIcons](int index) { return menuIcons[index]; });
+  }
 
   const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
                                             tr(STR_DIR_DOWN));

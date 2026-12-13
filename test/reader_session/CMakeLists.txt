@@ -2,6 +2,7 @@ add_executable(ReaderSessionTest
   ReaderSessionTest.cpp
   ProgressRecoveryTest.cpp
   PocketModelsTest.cpp
+  ModernHomeLayoutTest.cpp
   BibleSearchTest.cpp
   BookSearchMatcherTest.cpp
   ${REPO_ROOT}/src/activities/reader/ReaderSession.cpp

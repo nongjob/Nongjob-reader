@@ -68,3 +68,6 @@ No persistent whole-book index; ASCII case/whitespace folded, Thai exact.
 No cross-paragraph matching or full CSS visibility analysis. On-device
 memory, responsiveness and navigation must still be tested. Reuse the
 concurrent commit's Bible search and Thai library search instead of duplicating.
+
+## Modern Home — button-board increment
+Build 41 verified firmware and regression CI at bd1cc5a; flash 5,069,641 B, static RAM 68,424 B. Modern Home on Lyra (including Cover Grid fallback) uses a two-column menu on portrait button boards only when the safe area fits every tile. Existing cover/progress, Bible, library, file transfer, settings and optional plugin/OPDS routes retained. Adds direct Pocket Companion and Reader settings shortcuts. Classic, touch and insufficient-space layouts keep the legacy menu. No new timer, asset or network work. Two layout regression cases added to ReaderSessionTest; new CI pending. Physical X3 verify every selection including optional slot, Thai/English labels, night mode, return from Pocket Companion, and Classic theme. Full Quick Settings, verse/weather widgets and hardware acceptance remain open.
