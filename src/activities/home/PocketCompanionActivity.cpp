@@ -11,9 +11,12 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "sync/ReadingSessionLog.h"
+#include "sync/ReadingStatsModel.h"
 namespace {
 constexpr char SCORES[]="/.crosspoint/pocket-scores.json";
 constexpr char TMP[]="/.crosspoint/pocket-scores.tmp";
+constexpr char GOAL[]="/.crosspoint/reading-goal-v1.json";
+constexpr char GOAL_TMP[]="/.crosspoint/reading-goal-v1.tmp";
 struct Place {const char* name;double lat,lon;};
 constexpr Place places[]={{"Bangkok",13.7563,100.5018},{"Chiang Mai",18.7883,98.9853},{"Sydney",-33.8688,151.2093},{"Melbourne",-37.8136,144.9631},{"Canberra",-35.2809,149.1300},{"Yass",-34.8400,148.9100}};
 constexpr int placeCount=sizeof(places)/sizeof(places[0]);
@@ -44,6 +47,17 @@ void PocketCompanionActivity::saveScores(){
   String raw;serializeJson(d,raw);
   saved=Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile(TMP,raw)&&Storage.replaceFile(TMP,SCORES);
 }
+void PocketCompanionActivity::loadGoal(){
+  std::string raw;JsonDocument d;
+  if(Storage.readFileToString("PKT",GOAL,128,raw)&&!deserializeJson(d,raw))
+    dailyGoal=readingStats::validGoal(d["minutes"]|readingStats::defaultGoal);
+}
+void PocketCompanionActivity::cycleGoal(){
+  const int next=readingStats::nextGoal(dailyGoal);
+  JsonDocument d;d["minutes"]=next;String raw;serializeJson(d,raw);
+  saved=Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile(GOAL_TMP,raw)&&Storage.replaceFile(GOAL_TMP,GOAL);
+  if(saved)dailyGoal=next;
+}
 void PocketCompanionActivity::recordWin(int i){if(wins[i]<999999)++wins[i];}
 void PocketCompanionActivity::onEnter(){Activity::onEnter();loadScores();requestUpdate();}
 void PocketCompanionActivity::enter(View v){
@@ -52,7 +66,7 @@ void PocketCompanionActivity::enter(View v){
     time_t now=time(nullptr),rtc;if(halClock.utcNow(rtc)&&rtc>=1704067200)now=rtc;
     tm local{};hasDate=now>=1704067200&&localtime_r(&now,&local);
     if(hasDate){todayYear=year=local.tm_year+1900;todayMonth=month=local.tm_mon+1;todayDay=local.tm_mday;}
-    if(v==View::Stats){auto s=readingSessionLog::recentSummary(now);todaySeconds=s.todaySeconds;weekSeconds=s.weekSeconds;statsPartial=s.partial;}
+    if(v==View::Stats){auto s=readingSessionLog::recentSummary(now);todaySeconds=s.todaySeconds;weekSeconds=s.weekSeconds;statsPartial=s.partial;streakDays=s.streakDays;finishedBooks=s.finishedBooks;loadGoal();}
   }
   if(v==View::OX&&!oxReady){ox={};oxReady=true;saveScores();}
   if(v==View::Blackjack&&!bjReady){blackjack.reset([](unsigned n){return esp_random()%n;});bjReady=true;if(blackjack.outcome==1)recordWin(1);saveScores();}
@@ -79,7 +93,7 @@ void PocketCompanionActivity::loop(){
       else if(hasDate){int next=year*12+month-1+delta;if(next>=2000*12&&next<2100*12){year=next/12;month=next%12+1;}}
       break;
     case View::Weather: if(ok)enter(View::Location);break;
-    case View::Stats: break;
+    case View::Stats: if(ok&&hasDate)cycleGoal();break;
     case View::Location:
       if(ok){const auto& p=places[cursor];saved=smartSleep::setLocation(p.name,p.lat,p.lon);if(saved){view=View::Weather;cursor=0;}}
       else cursor=(cursor+placeCount+delta)%placeCount;
@@ -141,7 +155,15 @@ void PocketCompanionActivity::render(RenderLock&&){
   } else if(view==View::Stats){
     if(!hasDate)center(tr(STR_POCKET_SET_CLOCK));
     else {center(tr(STR_POCKET_TODAY));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(todaySeconds/3600),(unsigned long)(todaySeconds/60%60));center(buf);
-      center(tr(STR_POCKET_WEEK));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(weekSeconds/3600),(unsigned long)(weekSeconds/60%60));center(buf);if(statsPartial)center(tr(STR_POCKET_PARTIAL));}
+      center(tr(STR_POCKET_WEEK));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(weekSeconds/3600),(unsigned long)(weekSeconds/60%60));center(buf);
+      snprintf(buf,sizeof(buf),"%s: %u",tr(STR_READING_STREAK_RECENT),streakDays);center(buf);
+      snprintf(buf,sizeof(buf),"%s: %u",tr(STR_READING_FINISHED_RECENT),finishedBooks);center(buf);
+      snprintf(buf,sizeof(buf),"%s: %lu/%d min",tr(STR_READING_GOAL),(unsigned long)(todaySeconds/60),dailyGoal);center(buf);
+      const int barWidth=std::max(1,content.width-40);
+      if(y+10<=bottom){renderer.drawRect(content.x+20,y,barWidth,10);
+        const int fill=std::min(barWidth-2,std::max(0,static_cast<int>((uint64_t(todaySeconds)*(barWidth-2))/(dailyGoal*60))));
+        if(fill>0)renderer.fillRect(content.x+21,y+1,fill,8,true);y+=14;}
+      if(statsPartial)center(tr(STR_POCKET_PARTIAL));}
   } else if(view==View::OX||view==View::Sudoku){
     const bool isOx=view==View::OX;const int n=isOx?3:9;
     snprintf(buf,sizeof(buf),"%s: %lu",tr(STR_POCKET_WINS),(unsigned long)wins[isOx?0:2]);center(buf);
@@ -163,7 +185,7 @@ void PocketCompanionActivity::render(RenderLock&&){
     else snprintf(buf,sizeof(buf),"%s: ?",tr(STR_POCKET_DEALER));center(buf);
     center(blackjack.outcome==1?tr(STR_POCKET_WIN):blackjack.outcome==2?tr(STR_POCKET_LOSS):blackjack.outcome==3?tr(STR_POCKET_DRAW):tr(STR_POCKET_BJ_HINT));
   }
-  const char* confirm=view==View::Calendar?"BE/CE":view==View::Blackjack?(blackjack.outcome?tr(STR_POCKET_NEW):tr(STR_POCKET_HIT)):tr(STR_SELECT);
+  const char* confirm=view==View::Calendar?"BE/CE":view==View::Stats?tr(STR_READING_GOAL):view==View::Blackjack?(blackjack.outcome?tr(STR_POCKET_NEW):tr(STR_POCKET_HIT)):tr(STR_SELECT);
   if(!saved && view!=View::Location)renderer.drawCenteredText(UI_10_FONT_ID,bottom-renderer.getLineHeight(UI_10_FONT_ID),tr(STR_POCKET_SAVE_ERROR));
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),confirm,tr(STR_DIR_LEFT),view==View::Blackjack?tr(STR_POCKET_STAND):tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);

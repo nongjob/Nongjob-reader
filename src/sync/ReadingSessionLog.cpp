@@ -1,4 +1,5 @@
 #include "ReadingSessionLog.h"
+#include "ReadingStatsModel.h"
 
 #include <ArduinoJson.h>
 #include <HalClock.h>
@@ -159,26 +160,57 @@ readingSessionLog::RecentSummary readingSessionLog::recentSummary(int64_t now) {
   RecentSummary out;
   if(now<MIN_START || !Storage.exists(LOG_PATH)) return out;
   HalFile file=Storage.open(LOG_PATH);if(!file){out.partial=true;return out;}
-  time_t stamp=static_cast<time_t>(now);tm local{};if(!localtime_r(&stamp,&local)){out.partial=true;return out;}
-  local.tm_hour=0;local.tm_min=0;local.tm_sec=0;local.tm_isdst=-1;
-  const int64_t today=mktime(&local);
-  local.tm_mday-=6;local.tm_isdst=-1;const int64_t week=mktime(&local);
+  auto stats=makeUniqueNoThrow<readingStats::Recent>();
+  if(!stats){out.partial=true;return out;}
+  time_t stamp=static_cast<time_t>(now);tm local{};
+  if(!localtime_r(&stamp,&local)){out.partial=true;return out;}
+  local.tm_hour=0;local.tm_min=0;local.tm_sec=0;
+  for(int day=0;day<=readingStats::DAYS;++day){
+    auto date=local;date.tm_mday-=day;date.tm_isdst=-1;
+    stats->midnight[day]=mktime(&date);
+    if(stats->midnight[day]<0||(day&&stats->midnight[day]>=stats->midnight[day-1])){
+      out.partial=true;return out;
+    }
+  }
   constexpr size_t MAX_BYTES=64*1024;
   const size_t end=file.size();size_t offset=end>MAX_BYTES?end-MAX_BYTES:0;
-  out.partial=offset!=0;
-  char line[MAX_LINE+1];
-  if(offset && !readLine(file,offset,line,sizeof(line))) return out;
-  while(offset<end && readLine(file,offset,line,sizeof(line))){
-    if(!*line)continue;
-    JsonDocument d;if(deserializeJson(d,line))continue;
-    const int64_t start=d["start"]|int64_t(0);
-    const uint32_t secs=d["secs"]|0u;
-    if(start<MIN_START||start>now||secs>MAX_SECONDS)continue;
-    const int64_t stop=std::min<int64_t>(now,start+secs);
-    auto overlap=[&](int64_t boundary){return static_cast<uint32_t>(std::max<int64_t>(0,stop-std::max(start,boundary)));};
-    out.todaySeconds=std::min<uint32_t>(86400,out.todaySeconds+overlap(today));
-    out.weekSeconds=std::min<uint32_t>(7*86400,out.weekSeconds+overlap(week));
+  stats->partial=offset!=0;
+  bool skip=false;
+  if(offset){
+    char previous=0;
+    if(!file.seek(offset-1)||file.read(&previous,1)!=1){out.partial=true;return out;}
+    skip=previous!='\n';
   }
+  if(!file.seek(offset)){out.partial=true;return out;}
+  char line[MAX_LINE+1],block[512];size_t used=0;
+  while(offset<end){
+    const size_t ask=std::min(sizeof(block),end-offset);
+    const int got=file.read(block,ask);
+    if(got<=0||static_cast<size_t>(got)>ask){stats->partial=true;break;}
+    offset+=got;
+    for(int k=0;k<got;++k){
+      const char c=block[k];
+      if(c=='\n'){
+        if(!skip&&used){
+          line[used]='\0';JsonDocument d;
+          if(!deserializeJson(d,line)){
+            const int64_t start=d["start"]|int64_t(0);
+            const uint32_t secs=d["secs"]|0u;
+            if(start>=MIN_START&&start<=now&&secs<=MAX_SECONDS)
+              stats->add(start,std::min<int64_t>(now,start+secs),d["doc"]|"",d["from"]|10000u,d["to"]|0u);
+          }else stats->partial=true;
+        }
+        used=0;skip=false;
+      }else if(!skip){
+        if(used==MAX_LINE){used=0;skip=true;stats->partial=true;}
+        else line[used++]=c;
+      }
+    }
+  }
+  if(used||skip)stats->partial=true;
+  out.todaySeconds=stats->seconds[0];out.weekSeconds=stats->week();
+  out.streakDays=stats->streak();out.finishedBooks=stats->finishedCount;
+  out.partial=stats->partial||out.streakDays>=readingStats::DAYS-1;
   return out;
 }
 bool readingSessionLog::upload(SyncRequest& sync) {

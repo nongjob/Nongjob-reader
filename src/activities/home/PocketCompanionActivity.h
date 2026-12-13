@@ -13,6 +13,10 @@ class PocketCompanionActivity final : public Activity {
   uint32_t wins[3]{};
   uint32_t todaySeconds=0,weekSeconds=0;
   bool statsPartial=false;
+  unsigned streakDays=0,finishedBooks=0;
+  int dailyGoal=30;
+  void loadGoal();
+  void cycleGoal();
   bool oxReady=false,bjReady=false,sudokuReady=false;
   void loadScores();
   void saveScores();

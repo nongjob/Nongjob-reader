@@ -5,6 +5,7 @@ add_executable(ReaderSessionTest
   ModernHomeLayoutTest.cpp
   BibleSearchTest.cpp
   BibleJournalTest.cpp
+  ReadingStatsTest.cpp
   BookSearchMatcherTest.cpp
   ${REPO_ROOT}/src/activities/reader/ReaderSession.cpp
 )
@@ -12,6 +13,7 @@ add_executable(ReaderSessionTest
 target_include_directories(ReaderSessionTest PRIVATE
   ${REPO_ROOT}/src/activities/reader
   ${REPO_ROOT}/src/activities/home
+  ${REPO_ROOT}/src/sync
 )
 
 target_link_libraries(ReaderSessionTest PRIVATE
