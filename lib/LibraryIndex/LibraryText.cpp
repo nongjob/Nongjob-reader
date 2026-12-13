@@ -107,6 +107,7 @@ constexpr CodepointRange LETTER_RANGES[] = {
     {0x0620, 0x064A},   {0x066E, 0x066F},   {0x0671, 0x06D3},   {0x06D5, 0x06D5},
     {0x06E5, 0x06E6},   {0x06EE, 0x06EF},   {0x06FA, 0x06FC},   {0x06FF, 0x06FF},
     {0x0750, 0x077F},   {0x08A0, 0x08C9},   {0xFB50, 0xFDF9},   {0xFE70, 0xFEFC},  // Arabic
+    {0x0E01, 0x0E2E}, {0x0E40, 0x0E44},  // Thai
     {0x10A0, 0x10C5},   {0x10D0, 0x10FF},   {0x1C90, 0x1CBF},   {0x2D00, 0x2D25},  // Georgian
     {0x1200, 0x135A},   {0x1380, 0x138F},   {0x2D80, 0x2DDE},                      // Ethiopic
     {0x13A0, 0x13F5},   {0x13F8, 0x13FD},   {0xAB70, 0xABBF},                      // Cherokee
@@ -118,7 +119,7 @@ constexpr CodepointRange LETTER_RANGES[] = {
 };
 
 constexpr CodepointRange NUMBER_RANGES[] = {
-    {0x0030, 0x0039}, {0x0660, 0x0669}, {0x06F0, 0x06F9}, {0x0966, 0x096F}, {0xFF10, 0xFF19},
+    {0x0030, 0x0039}, {0x0660, 0x0669}, {0x06F0, 0x06F9}, {0x0966, 0x096F}, {0x0E50, 0x0E59}, {0xFF10, 0xFF19},
 };
 
 constexpr CodepointRange MARK_RANGES[] = {
@@ -189,6 +190,13 @@ std::string fold(const std::string_view text) {
     const uint32_t cp = utf8NextCodepoint(&cursor);
     if (cp == 0) break;
 
+    // Thai vowels and tone marks carry lexical meaning; unlike Latin
+    // accents they must survive folding. Keep contiguous Thai words intact.
+    if ((cp>=0x0E01 && cp<=0x0E3A) || (cp>=0x0E40 && cp<=0x0E4E) ||
+        (cp>=0x0E50 && cp<=0x0E59)) {
+      if (pendingSpace && !out.empty()) out.push_back(' ');
+      pendingSpace=false;utf8AppendCodepoint(cp,out);continue;
+    }
     if (isUnicodeMark(cp)) continue;
 
     const char* mapped = explicitMapping(cp);
@@ -362,6 +370,15 @@ bool matchesQuery(const std::string_view haystack, const std::string_view needle
     const std::string_view word = needle.substr(qs, qe - qs);
 
     bool found = false;
+    // Thai text often has no spaces between words. Search Thai tokens as
+    // UTF-8 substrings while retaining the existing prefix rule elsewhere.
+    for(size_t i=0;i+2<word.size();++i){
+      if(static_cast<unsigned char>(word[i])==0xE0 &&
+         (static_cast<unsigned char>(word[i+1])==0xB8 || static_cast<unsigned char>(word[i+1])==0xB9)){
+        found=haystack.find(word)!=std::string_view::npos;
+        break;
+      }
+    }
     size_t hs = 0;
     while (hs < haystack.size() && !found) {
       while (hs < haystack.size() && isWordBreak(haystack[hs])) hs++;

@@ -327,3 +327,12 @@ TEST(LibraryPath, RootDoesNotGainASecondSeparator) {
 TEST(LibraryPath, NestedFolderGetsOneSeparator) {
   EXPECT_EQ(library::joinLibraryPath("/Books", "book.epub"), "/Books/book.epub");
 }
+
+TEST(LibraryThai, KeepsMeaningfulMarksAndMatchesInsideTitle) {
+  EXPECT_EQ(fold("หนังสือภาษาไทย ๒"),"หนังสือภาษาไทย ๒");
+  EXPECT_NE(fold("ข้าว"),fold("ข่าว"));
+  EXPECT_TRUE(library::matchesQuery(fold("หนังสือภาษาไทย"),fold("ภาษาไทย")));
+  EXPECT_FALSE(library::matchesQuery(fold("ข้าว"),fold("ข่าว")));
+  EXPECT_TRUE(library::matchesQuery(fold("Thai หนังสือ"),fold("thai สือ")));
+  EXPECT_FALSE(library::matchesQuery(fold("Wuthering Heights"),fold("ther")));
+}

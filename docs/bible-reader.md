@@ -16,3 +16,13 @@ original verse references, and bilingual text if selected. Reading is divided
 by verse counts, not a thematic plan or automatic daily completion tracker.
 For a short source, fewer nonempty days are produced. Use a complete licensed
 source for full-Bible plans. Existing old/new EPUB files remain supported.
+
+## Offline verse search
+Search verses opens a bilingual search keyboard (OK, EN/TH switch, DEL, SP).
+Search matches exact Thai UTF-8 and ASCII-case-insensitive English in reference
+or text. It scans up to 64 KiB per Next action, retains partial records across
+blocks, skips oversized records, and shows one match at a time with TH/EN
+toggle. Results are previews, not direct navigation into EPUB. New conversions
+also generate /bible/verses.txt; if absent, search uses the existing /bible.txt
+without changing it. No index or entire Bible is loaded into RAM. The native
+verse favorites/notes and direct jump are still pending.

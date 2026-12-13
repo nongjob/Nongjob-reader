@@ -49,3 +49,12 @@ menu access and generator tests added. Full licensed translation still
 required; no automatic day-completion tracker, verse search or native notes.
 Game state is saved with scores after moves and restored with range/deck/fixed
 cell validation. Two host restore tests added. CI and hardware gates pending.
+
+## Thai library and Bible search increment
+Thai library fold retains vowel/tone marks and searches contiguous text by
+substring; fold version 6 forces index regeneration while preserving arrival
+history. A bilingual search-only keyboard is used in Thai Library UI and Bible
+search. Bible search supports the existing SD text and generated verses.txt,
+64 KiB per action, bounded record buffer, and bilingual previews. No direct
+EPUB verse jump, native notes/favorites, or whole-book EPUB search yet.
+Added LibraryTextTest to CI plus two BibleSearch tests and generator test.

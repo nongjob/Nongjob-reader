@@ -46,7 +46,7 @@ std::string joinLibraryPath(std::string_view folder, std::string_view name);
 // Maps a handful of Latin letters that have no canonical decomposition,
 // decomposes Latin accents, lowercases ASCII, preserves Unicode letters and
 // numbers, and turns punctuation into a single space. Combining marks are
-// dropped. Apostrophes survive as ASCII '\'' so names and elisions keep their
+// dropped except Thai vowels and tone marks. Apostrophes survive as ASCII '\'' so names and elisions keep their
 // shape.
 std::string fold(std::string_view text);
 
@@ -88,7 +88,8 @@ std::string authorKey(std::string_view author);
 // "Éluard". `haystack` is the record's stored fold; `needle` is the query put
 // through the same fold.
 //
-// Every query word must PREFIX some word of the book. That is the rule that fits
+// Thai query tokens match substrings of unspaced Thai text.
+// Other query words must PREFIX some word of the book. That is the rule that fits
 // the hardware: with no partial refresh, each keypress costs a full ~185 ms panel
 // repaint, so the reader wants to stop typing as early as possible. "dar mat"
 // — six keys — finds "Wuthering Heights", where a plain substring test would demand the

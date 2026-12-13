@@ -92,6 +92,21 @@ def build_epub(output, title, books, language, plan=None):
         z.writestr("OEBPS/toc.ncx", '<?xml version="1.0" encoding="UTF-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="'+uid+'"/></head><docTitle><text>'+e(title)+'</text></docTitle><navMap>'+"".join(ncx)+"</navMap></ncx>")
         z.writestr("OEBPS/content.opf", '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">'+uid+'</dc:identifier><dc:title>'+e(title)+'</dc:title><dc:language>'+lang+'</dc:language><meta property="dcterms:modified">2026-12-14T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'+"".join(manifest)+'</manifest><spine toc="ncx">'+"".join(spine)+"</spine></package>")
 
+def write_search_file(path, books):
+    # Existing DailyVerseSource uses ref | Thai | English. Do not overwrite
+    # the user's /bible.txt; this optional generated file is search-only.
+    with path.open("w", encoding="utf-8", newline="\n") as output:
+        for testament in ("OT","NT"):
+            for book, chapters in books[testament].items():
+                for chapter, verses in chapters.items():
+                    for verse, thai, english in verses:
+                        fields = [f"{book} {chapter}:{verse}", thai, english]
+                        clean = [" ".join(field.split()).replace("|", "｜") for field in fields]
+                        line = " | ".join(clean)
+                        if len(line.encode("utf-8")) > 2560:
+                            raise ValueError(f"Verse too long for device search: {fields[0]}")
+                        output.write(line+"\n")
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=pathlib.Path)
@@ -105,6 +120,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     for key, title, filename in (("OT","Bible - Old Testament","old.epub"),("NT","Bible - New Testament","new.epub")):
         build_epub(args.output / filename, title, books[key], args.language)
+    write_search_file(args.output / "verses.txt", books)
     if args.plans:
         for days in (30, 90, 365):
             groups = plan_groups(books, days)

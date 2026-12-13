@@ -47,6 +47,13 @@ class BibleEpubTest(unittest.TestCase):
                     ET.fromstring(z.read(name))
                 self.assertIn("Genesis 1:1", z.read("OEBPS/c1.xhtml").decode())
 
+    def test_search_export(self):
+        books = {"OT":{"Book":{1:[(1,"ไทย","Test | text")]}}, "NT":{}}
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d)/"verses.txt"
+            module.write_search_file(p,books)
+            self.assertEqual(p.read_text(encoding="utf-8"),"Book 1:1 | ไทย | Test ｜ text\n")
+
     def test_duplicate_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "input.tsv"
