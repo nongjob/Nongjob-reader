@@ -1,0 +1,98 @@
+#include "BiblePlanActivity.h"
+#include <Arduino.h>
+#include <HalStorage.h>
+#include <I18n.h>
+#include <algorithm>
+#include <cstdio>
+#include "components/UITheme.h"
+#include "fontIds.h"
+#include "util/BookProgress.h"
+
+namespace {
+constexpr const char* PATHS[]={"/.crosspoint/bible-plan30-days.txt","/.crosspoint/bible-plan90-days.txt","/.crosspoint/bible-plan365-days.txt"};
+constexpr const char* BOOKS[]={"/bible/plan30.epub","/bible/plan90.epub","/bible/plan365.epub"};
+}
+void BiblePlanActivity::onEnter(){Activity::onEnter();requestUpdate();}
+void BiblePlanActivity::openPlan(){
+  progress_=biblePlan::Progress(biblePlan::lengths[plan_]);
+  readable_=true;failed_=false;
+  if(Storage.exists(PATHS[plan_])){
+    std::string raw;
+    readable_=Storage.readFileToString("BPL",PATHS[plan_],365,raw)&&progress_.load(raw);
+  }
+  day_=progress_.next();
+  epubPercent_=Storage.exists(BOOKS[plan_])?loadBookProgress(BOOKS[plan_]):-1;
+  choosing_=false;requestUpdate();
+}
+void BiblePlanActivity::markDay(){
+  if(!readable_||progress_.done(day_)||!Storage.exists(BOOKS[plan_]))return;
+  auto candidate=progress_;
+  if(!candidate.mark(day_))return;
+  const std::string tmp=std::string(PATHS[plan_])+".tmp";
+  const auto encoded=candidate.serialize();
+  failed_=!(Storage.ensureDirectoryExists("/.crosspoint")&&
+    Storage.writeFile(tmp.c_str(),String(encoded.c_str()))&&Storage.replaceFile(tmp.c_str(),PATHS[plan_]));
+  if(!failed_){progress_=candidate;day_=progress_.next();}
+  requestUpdate();
+}
+void BiblePlanActivity::loop(){
+  using B=MappedInputManager::Button;
+  if(mappedInput.wasReleased(B::Back)){
+    if(choosing_){finish();return;}
+    choosing_=true;requestUpdate();return;
+  }
+  if(mappedInput.wasReleased(B::Confirm)){
+    if(choosing_)openPlan();else markDay();
+    return;
+  }
+  int delta=0;
+  if(mappedInput.wasReleased(B::NavPrevious))delta=-1;
+  else if(mappedInput.wasReleased(B::NavNext))delta=1;
+  if(!delta)return;
+  if(choosing_)plan_=(plan_+3+delta)%3;
+  else day_=(day_+progress_.days+delta)%progress_.days;
+  requestUpdate();
+}
+void BiblePlanActivity::render(RenderLock&&){
+  renderer.clearScreen();
+  const auto& m=UITheme::getInstance().getMetrics();
+  const auto area=UITheme::getInstance().getContentArea(renderer);
+  const int lh=renderer.getLineHeight(UI_10_FONT_ID);
+  int y=m.topPadding+m.headerHeight+m.verticalSpacing;
+  const int bottom=renderer.getScreenHeight()-m.buttonHintsHeight-m.verticalSpacing;
+  GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},tr(STR_BIBLE_PLAN_TRACKER),nullptr,false);
+  char buf[96];
+  auto center=[&](const char* text){
+    if(y+lh<=bottom)UITheme::drawCenteredWrappedText(renderer,Rect{area.x+6,y,area.width-12,lh},UI_10_FONT_ID,text,1);
+    y+=lh+6;
+  };
+  if(choosing_){
+    const char* labels[]={tr(STR_BIBLE_PLAN30),tr(STR_BIBLE_PLAN90),tr(STR_BIBLE_PLAN365)};
+    for(int i=0;i<3&&y+lh+12<=bottom;++i){
+      const bool active=i==plan_;
+      if(active)renderer.fillRect(area.x+10,y,area.width-20,lh+12,true);
+      else renderer.drawRect(area.x+10,y,area.width-20,lh+12);
+      UITheme::drawCenteredWrappedText(renderer,Rect{area.x+14,y,area.width-28,lh+12},UI_10_FONT_ID,labels[i],1,!active);
+      y+=lh+18;
+    }
+  }else if(!readable_){
+    center(tr(STR_BIBLE_PLAN_DATA_ERROR));
+  }else{
+    snprintf(buf,sizeof(buf),"%s: %d/%d",tr(STR_BIBLE_PLAN_DONE),progress_.count(),progress_.days);center(buf);
+    if(epubPercent_>=0){snprintf(buf,sizeof(buf),"EPUB: %d%%",epubPercent_);center(buf);}
+    center(tr(STR_BIBLE_PLAN_MANUAL));
+    snprintf(buf,sizeof(buf),"%s %d / %d",tr(STR_BIBLE_PLAN_DAY),day_+1,progress_.days);center(buf);
+    center(progress_.done(day_)?tr(STR_BIBLE_PLAN_MARKED):tr(STR_BIBLE_PLAN_UNMARKED));
+    if(!Storage.exists(BOOKS[plan_]))center(tr(STR_BIBLE_MISSING));
+    if(failed_)center(tr(STR_BIBLE_SAVE_FAILED));
+    const int width=area.width-40;
+    if(width>2&&y+12<=bottom){
+      renderer.drawRect(area.x+20,y,width,12);
+      const int fill=(width-2)*progress_.count()/progress_.days;
+      if(fill>0)renderer.fillRect(area.x+21,y+1,fill,10,true);
+    }
+  }
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),choosing_?tr(STR_SELECT):tr(STR_BIBLE_PLAN_MARK),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
+  GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
+  renderer.displayBuffer();
+}

@@ -5,6 +5,7 @@ add_executable(ReaderSessionTest
   ModernHomeLayoutTest.cpp
   BibleSearchTest.cpp
   BibleJournalTest.cpp
+  BiblePlanTest.cpp
   ReadingStatsTest.cpp
   BookSearchMatcherTest.cpp
   ${REPO_ROOT}/src/activities/reader/ReaderSession.cpp
