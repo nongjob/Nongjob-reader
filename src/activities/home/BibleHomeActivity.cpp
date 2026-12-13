@@ -9,7 +9,7 @@
 
 namespace {
 constexpr const char* kPaths[] = {nullptr, "/bible/old.epub", "/bible/new.epub",
-                                  "/bible/plan30.epub", "/bible/plan90.epub", "/bible/plan365.epub", nullptr};
+                                  "/bible/plan30.epub", "/bible/plan90.epub", "/bible/plan365.epub", nullptr, nullptr};
 constexpr int kCount = sizeof(kPaths) / sizeof(kPaths[0]);
 }
 void BibleHomeActivity::onEnter() {
@@ -39,8 +39,8 @@ void BibleHomeActivity::loop() {
     activityManager.goToDailyVerse();
     return;
   }
-  if (selected == kCount-1) {
-    startActivityForResult(std::make_unique<BibleSearchActivity>(renderer,mappedInput),nullptr);
+  if (selected >= kCount-2) {
+    startActivityForResult(std::make_unique<BibleSearchActivity>(renderer,mappedInput,selected == kCount-1),nullptr);
     return;
   }
   if (!Storage.exists(kPaths[selected])) {
@@ -59,7 +59,7 @@ void BibleHomeActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, m.topPadding, renderer.getScreenWidth(), m.headerHeight},
                  tr(STR_BIBLE_HOME), nullptr, false);
   const char* labels[] = {tr(STR_DAILY_VERSE), tr(STR_BIBLE_OLD), tr(STR_BIBLE_NEW),
-                          tr(STR_BIBLE_PLAN30), tr(STR_BIBLE_PLAN90), tr(STR_BIBLE_PLAN365), tr(STR_BIBLE_SEARCH)};
+                          tr(STR_BIBLE_PLAN30), tr(STR_BIBLE_PLAN90), tr(STR_BIBLE_PLAN365), tr(STR_BIBLE_SEARCH), tr(STR_BIBLE_SAVED)};
   const int rowHeight = std::max(1, GUI.getMenuRowHeight(renderer) + m.menuSpacing);
   const int visible = std::max(1, std::min(kCount, (bottom-top-2*renderer.getLineHeight(UI_10_FONT_ID))/rowHeight));
   const int first = std::max(0,std::min(selected-visible/2,kCount-visible));
