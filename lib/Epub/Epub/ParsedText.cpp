@@ -17,6 +17,11 @@
 #include <vector>
 
 #include "CjkBreaks.h"
+#include "ThaiWordBreak.h"
+#include <ThaiReading.h>
+#ifdef ARDUINO
+#include <HalStorage.h>
+#endif
 #include "TokenBoundary.h"
 #include "hyphenation/HyphenationCommon.h"
 #include "hyphenation/Hyphenator.h"
@@ -33,7 +38,30 @@ constexpr size_t RTL_PARAGRAPH_PROBE_WORDS = 3;
 // Per-word: scan enough chars to see through leading neutrals (quotes, numbers)
 // before giving up. 64 is a hedge for pathological cases like long numeric tokens.
 constexpr int RTL_PER_WORD_PROBE_DEPTH = 64;
-constexpr size_t MIN_JUSTIFY_GAPS = 1;
+// Optional SD lexicon. Restart after installing or replacing it.
+void refineThaiBreaks(const std::string& word, std::vector<size_t>& offsets) {
+#ifdef ARDUINO
+  if (offsets.empty() || !thaiReading::containsThai(word.c_str()) || word.size() > thaiWordBreak::MAX_TOKEN_BYTES) return;
+  const auto* p = reinterpret_cast<const unsigned char*>(word.c_str());
+  while (*p) if (!indic::isThai(utf8NextCodepoint(&p))) return;
+  static const bool present = Storage.exists(thaiWordBreak::PATH);
+  if (!present) return;
+  HalFile file;
+  if (!Storage.openFileForRead("THW", thaiWordBreak::PATH, file)) return;
+  uint8_t header[thaiWordBreak::HEADER_BYTES];
+  if (file.read(header, sizeof(header)) != static_cast<int>(sizeof(header)) || memcmp(header, "THW1", 4) != 0) return;
+  const uint32_t count = thaiWordBreak::le32(header + 4);
+  if (!count || count > thaiWordBreak::MAX_NODES ||
+      file.size() != thaiWordBreak::HEADER_BYTES + count * thaiWordBreak::NODE_BYTES) return;
+  thaiWordBreak::refine(word, offsets, count, [&](uint32_t index, uint8_t* node) {
+    return file.seek(thaiWordBreak::HEADER_BYTES + index * thaiWordBreak::NODE_BYTES) &&
+           file.read(node, thaiWordBreak::NODE_BYTES) == static_cast<int>(thaiWordBreak::NODE_BYTES);
+  });
+#else
+  (void)word;
+  (void)offsets;
+#endif
+}
 
 // Returns the first rendered codepoint of a word (skipping leading soft hyphens).
 uint32_t firstCodepoint(const std::string_view word) {
@@ -138,15 +166,7 @@ std::vector<size_t> explicitHyphenBreakByteOffsets(const std::string& text, cons
   return breakOffsets;
 }
 
-int computeJustifyExtra(const int spareSpace, const size_t gapCount) {
-  if (gapCount < MIN_JUSTIFY_GAPS || spareSpace <= 0) return 0;
-  // Distribute the spare space evenly across gaps. Do NOT bail out to 0 when the
-  // per-gap stretch is large: a sparse line (few words on a wide page) legitimately
-  // needs big gaps to reach the margin. Returning 0 there disables justification for
-  // that line, leaving it right-aligned (RTL) / left-aligned (LTR) — the mismatched
-  // alignment bug. Match the un-capped behavior of the old code.
-  return spareSpace / static_cast<int>(gapCount);
-}
+
 
 // Removes every soft hyphen in-place so rendered glyphs match measured widths.
 void stripSoftHyphensInPlace(std::string& word) {
@@ -541,7 +561,9 @@ void ParsedText::addWord(std::string word, const EpdFontFamily::Style fontStyle,
     wordVisibleOffsetDeltas.reserve(newCapacity);
   };
 
-  if (auto breakOffsets = CjkBreaks::characterBreakByteOffsets(word); !breakOffsets.empty()) {
+  auto breakOffsets = CjkBreaks::characterBreakByteOffsets(word);
+  refineThaiBreaks(word, breakOffsets);
+  if (!breakOffsets.empty()) {
     // CJK-heavy paragraphs can push hundreds of tiny tokens quickly when CSS toggles
     // inline styles. Reserve once up front to avoid repeated vector growth reallocations.
     ensureTokenCapacity(breakOffsets.size() + 1);
@@ -1605,9 +1627,10 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
   // For justified text, compute per-gap extra to distribute remaining space evenly.
   // extraEndOffset reserves space for any ruby group at the right edge of the line.
   const int spareSpace = effectivePageWidth - extraStartOffset - extraEndOffset - lineWordWidthSum - totalNaturalGaps;
+  const bool thaiLine = std::any_of(lineWords.begin(), lineWords.end(),
+      [](const std::string& word) { return thaiReading::containsThai(word.c_str()); });
   const int justifyExtra = (effectiveAlignment == CssTextAlign::Justify && !isLastLine)
-                               ? computeJustifyExtra(spareSpace, actualGapCount)
-                               : 0;
+      ? thaiReading::justifyExtra(spareSpace, actualGapCount, renderer.getFontAscenderSize(fontId), thaiLine) : 0;
 
   // BiDi processing: reorder words with UAX#9 in full-line context.
   visualOrderScratch.clear();
@@ -1692,7 +1715,7 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     const int reorderedSpare =
         effectivePageWidth - extraStartOffset - extraEndOffset - reorderedWordWidthSum - reorderedNaturalGaps;
     const int reorderedJustifyExtra = (effectiveAlignment == CssTextAlign::Justify && !isLastLine)
-                                          ? computeJustifyExtra(reorderedSpare, reorderedGapCount)
+                                          ? thaiReading::justifyExtra(reorderedSpare, reorderedGapCount, renderer.getFontAscenderSize(fontId), thaiLine)
                                           : 0;
 
     const int justifyContribution = (effectiveAlignment == CssTextAlign::Justify && !isLastLine)

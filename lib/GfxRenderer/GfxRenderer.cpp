@@ -14,6 +14,7 @@
 #include <SdCardFont.h>
 #include <ShapingTokens.h>
 #include <TextScan.h>
+#include <ThaiReading.h>
 #include <TtfEpdFont.h>
 #include <Utf8.h>
 
@@ -38,7 +39,7 @@ constexpr float SMALL_CAPS_FONT_SCALE = 0.8f;
 namespace {
 constexpr int trackingBetween(const uint32_t leftCp, const uint32_t rightCp, const int8_t tracking) {
   const auto isSpace = [](const uint32_t cp) { return cp == ' ' || cp == 0xA0 || cp == 0x3000; };
-  return leftCp == 0 || isSpace(leftCp) || isSpace(rightCp) ? 0 : tracking;
+  return leftCp == 0 || isSpace(leftCp) || isSpace(rightCp) || !indic::thaiBoundaryAllowed(leftCp, rightCp) ? 0 : tracking;
 }
 
 /**
@@ -344,6 +345,17 @@ int GfxRenderer::resolveTextFontId(const int fontId, const char* text, const Epd
   const EpdFontFamily& primary = fontIt->second;
   if (primary.hasGlyphFallback()) return fontId;
   const EpdFontFamily& fallback = fallbackIt->second;
+  if (thaiReading::containsThai(text)) {
+    const auto* primaryData = primary.getData(style);
+    const auto* fallbackData = fallback.getData(style);
+    if (thaiReading::preferFallback(text, primaryData && primaryData->shapeHandler,
+                                   fallbackData && fallbackData->shapeHandler,
+                                   [&](uint32_t cp) { return primary.hasCodepoint(cp, style); },
+                                   [&](uint32_t cp) { return fallback.hasCodepoint(cp, style); })) return fallbackFontId;
+    // Keep the legacy missing-glyph policy when neither font shapes the full text.
+    // Never replace a complete shaping primary with a partial fallback.
+    if (primaryData && primaryData->shapeHandler) return fontId;
+  }
   const char* cursor = text;
   uint32_t cp;
   while ((cp = utf8NextCodepoint(reinterpret_cast<const uint8_t**>(&cursor)))) {

@@ -7,6 +7,10 @@
 #include <vector>
 
 #include "CjkBreaks.h"
+#include "ThaiWordBreak.h"
+#include "ThaiReading.h"
+#include <array>
+#include <cstring>
 #include "IndicReorder.h"
 #include "hyphenation/Hyphenator.h"
 #include "IndicScripts.h"
@@ -311,4 +315,47 @@ TEST(ThaiReading, EmergencyBreaksDoNotInsertHyphensOrSplitClusters) {
     ASSERT_EQ(ptr, start + b.byteOffset);
     EXPECT_TRUE(indic::thaiBoundaryAllowed(prev, utf8NextCodepoint(&ptr)));
   }
+}
+
+TEST(ThaiReading, DictionaryRefinesOnlySafeBoundariesAndRetainsUnknowns) {
+  const std::array<std::array<uint8_t, 8>, 4> nodes{{
+      {{1,0,0,0,1,0,0,0}}, {{2,0,0,0,1,1,0,0}},
+      {{3,0,0,0,1,0x32,1,0}}, {{0,0,0,0,0,1,1,0}}
+  }};
+  const auto read = [&](uint32_t i, uint8_t* out) {
+    if (i >= nodes.size()) return false;
+    memcpy(out, nodes[i].data(), 8);
+    return true;
+  };
+  const std::string text = "กากขค";
+  auto offsets = CjkBreaks::characterBreakByteOffsets(text);
+  ASSERT_TRUE(thaiWordBreak::refine(text, offsets, nodes.size(), read));
+  EXPECT_EQ(offsets, (std::vector<size_t>{9, 12}));
+  const std::string marked = "กากิ";
+  offsets = CjkBreaks::characterBreakByteOffsets(marked);
+  ASSERT_TRUE(thaiWordBreak::refine(marked, offsets, nodes.size(), read));
+  EXPECT_EQ(offsets, (std::vector<size_t>{6}));
+}
+TEST(ThaiReading, DictionaryIoFailureLeavesOriginalOffsets) {
+  const std::string text = "กากขค";
+  auto offsets = CjkBreaks::characterBreakByteOffsets(text);
+  const auto old = offsets;
+  EXPECT_FALSE(thaiWordBreak::refine(text, offsets, 4, [](uint32_t, uint8_t*) { return false; }));
+  EXPECT_EQ(offsets, old);
+}
+TEST(ThaiReading, JustificationCapDoesNotChangeLatin) {
+  EXPECT_EQ(thaiReading::justifyExtra(60, 3, 20, false), 20);
+  EXPECT_EQ(thaiReading::justifyExtra(60, 3, 20, true), 5);
+  EXPECT_EQ(thaiReading::justifyExtra(3, 3, 20, true), 1);
+  EXPECT_EQ(thaiReading::justifyExtra(60, 0, 20, true), 0);
+}
+TEST(ThaiReading, FontFallbackRequiresCompleteShapingCoverage) {
+  const auto all = [](uint32_t) { return true; };
+  const auto noMarks = [](uint32_t cp) { return cp != 0x0E49; };
+  EXPECT_TRUE(thaiReading::preferFallback("เก้า", true, true, noMarks, all));
+  EXPECT_TRUE(thaiReading::preferFallback("เก้า", false, true, all, all));
+  EXPECT_FALSE(thaiReading::preferFallback("เก้า", true, true, all, all));
+  EXPECT_FALSE(thaiReading::preferFallback("เก้า", false, true, all, noMarks));
+  EXPECT_FALSE(thaiReading::preferFallback("เก้า", false, false, noMarks, all));
+  EXPECT_FALSE(thaiReading::preferFallback("English", false, true, all, all));
 }
