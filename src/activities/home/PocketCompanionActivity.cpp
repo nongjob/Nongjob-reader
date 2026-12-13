@@ -25,7 +25,7 @@ void PocketCompanionActivity::loadScores(){
   std::string raw;JsonDocument d;
   if(!Storage.readFileToString("PKT",SCORES,2048,raw)||deserializeJson(d,raw))return;
   for(int i=0;i<3;++i) wins[i]=std::min<uint32_t>(d["wins"][i]|0u,999999u);
-  if(d["version"]!=1)return;
+  if(d["version"]!=1&&d["version"]!=2)return;
   auto readArray=[](JsonArrayConst data,auto& target){
     if(data.size()!=target.size())return false;
     for(size_t i=0;i<target.size();++i){if(!data[i].is<uint8_t>())return false;target[i]=data[i].as<uint8_t>();}
@@ -33,16 +33,19 @@ void PocketCompanionActivity::loadScores(){
   };
   if(readArray(d["ox"].as<JsonArrayConst>(),ox.cells)&&ox.valid())oxReady=true;
   std::array<uint8_t,52> deck{};
-  if(readArray(d["deck"].as<JsonArrayConst>(),deck)&&d["hits"].is<uint8_t>()&&d["stood"].is<bool>())
-    bjReady=blackjack.restore(deck,d["hits"].as<uint8_t>(),d["stood"].as<bool>());
+  std::array<uint8_t,52> suits{};
+  const bool v2=d["version"]==2;
+  if(readArray(d["deck"].as<JsonArrayConst>(),deck)&&d["hits"].is<uint8_t>()&&d["stood"].is<bool>()&&
+     (!v2||readArray(d["suits"].as<JsonArrayConst>(),suits)))
+    bjReady=blackjack.restore(deck,d["hits"].as<uint8_t>(),d["stood"].as<bool>(),v2?&suits:nullptr);
   std::array<uint8_t,81> cells{};
   if(readArray(d["sudoku"].as<JsonArrayConst>(),cells)&&d["variant"].is<uint8_t>())
     sudokuReady=sudoku.restore(d["variant"].as<uint8_t>(),cells);
 }
 void PocketCompanionActivity::saveScores(){
-  JsonDocument d;d["version"]=1;for(auto n:wins)d["wins"].add(n);
+  JsonDocument d;d["version"]=2;for(auto n:wins)d["wins"].add(n);
   if(oxReady)for(auto c:ox.cells)d["ox"].add(c);
-  if(bjReady){for(auto c:blackjack.deck)d["deck"].add(c);d["hits"]=blackjack.player.count-2;d["stood"]=blackjack.outcome!=0;}
+  if(bjReady){for(auto c:blackjack.deck)d["deck"].add(c);for(auto c:blackjack.suits)d["suits"].add(c);d["hits"]=blackjack.player.count-2;d["stood"]=blackjack.outcome!=0;}
   if(sudokuReady){d["variant"]=sudoku.variant;for(auto c:sudoku.cells)d["sudoku"].add(c);}
   String raw;serializeJson(d,raw);
   saved=Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile(TMP,raw)&&Storage.replaceFile(TMP,SCORES);
@@ -59,7 +62,11 @@ void PocketCompanionActivity::cycleGoal(){
   if(saved)dailyGoal=next;
 }
 void PocketCompanionActivity::recordWin(int i){if(wins[i]<999999)++wins[i];}
-void PocketCompanionActivity::onEnter(){Activity::onEnter();loadScores();requestUpdate();}
+void PocketCompanionActivity::onEnter(){
+  Activity::onEnter();loadScores();
+  if(initial_>=1&&initial_<=3){const int target=initial_;initial_=0;enter(static_cast<View>(target));}
+  else requestUpdate();
+}
 void PocketCompanionActivity::enter(View v){
   view=v;cursor=0;
   if(v==View::Calendar||v==View::Stats){
@@ -86,8 +93,8 @@ void PocketCompanionActivity::loop(){
   const int delta=(left||up)?-1:1;
   switch(view){
     case View::Menu:
-      if(ok){constexpr View entries[]={View::Calendar,View::Weather,View::Stats,View::OX,View::Blackjack,View::Sudoku,View::Location};enter(entries[selected]);return;}
-      selected=(selected+7+delta)%7;break;
+      if(ok){constexpr View entries[]={View::Calendar,View::Weather,View::Stats,View::OX,View::Blackjack,View::Sudoku,View::Location};enter(entries[selected+(gamesOnly_?3:0)]);return;}
+      {const int n=gamesOnly_?3:7;selected=(selected+n+delta)%n;}break;
     case View::Calendar:
       if(ok)be=!be;
       else if(hasDate){int next=year*12+month-1+delta;if(next>=2000*12&&next<2100*12){year=next/12;month=next%12+1;}}
@@ -121,7 +128,7 @@ void PocketCompanionActivity::render(RenderLock&&){
   const int bottom=renderer.getScreenHeight()-m.buttonHintsHeight-m.verticalSpacing;
   const int lh=renderer.getLineHeight(UI_10_FONT_ID);
   const char* labels[]={tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS),tr(STR_POCKET_OX),"Blackjack","Sudoku",tr(STR_POCKET_LOCATION)};
-  const char* title=tr(STR_POCKET_HOME);
+  const char* title=gamesOnly_?tr(STR_POCKET_GAMES):tr(STR_POCKET_HOME);
   if(view!=View::Menu){const int idx=view==View::Location?6:static_cast<int>(view)-1;title=labels[idx];}
   GUI.drawHeader(renderer,Rect{0,m.topPadding,w,m.headerHeight},title,nullptr,false);
   char buf[96];int y=top;
@@ -129,10 +136,10 @@ void PocketCompanionActivity::render(RenderLock&&){
   auto number=[&](int v,int x,int yy,int width){snprintf(buf,sizeof(buf),"%d",v);renderer.drawText(UI_10_FONT_ID,x+(width-renderer.getTextWidth(UI_10_FONT_ID,buf))/2,yy,buf);};
   if(view==View::Menu||view==View::Location){
     // Fixed-window list: all rows remain reachable on small screens.
-    const int n=view==View::Menu?7:placeCount,sel=view==View::Menu?selected:cursor;
+    const int n=view==View::Menu?(gamesOnly_?3:7):placeCount,sel=view==View::Menu?selected:cursor;
     const int rows=std::max(1,(bottom-top-lh)/(lh+10)),start=std::max(0,std::min(sel-rows/2,n-rows));
     for(int i=start;i<n&&i<start+rows;++i){
-      const bool active=i==sel;const char* label=view==View::Menu?labels[i]:places[i].name;
+      const bool active=i==sel;const char* label=view==View::Menu?labels[i+(gamesOnly_?3:0)]:places[i].name;
       if(active)renderer.fillRect(content.x+4,y,content.width-8,lh+8,true);
       renderer.drawText(UI_10_FONT_ID,content.x+12,y+4,label,!active);y+=lh+10;
     }
@@ -180,9 +187,44 @@ void PocketCompanionActivity::render(RenderLock&&){
     center(outcome==1?tr(STR_POCKET_WIN):outcome==2?tr(STR_POCKET_LOSS):outcome==3?tr(STR_POCKET_DRAW):isOx?tr(STR_POCKET_PLAY):tr(STR_POCKET_CYCLE));
   } else if(view==View::Blackjack){
     snprintf(buf,sizeof(buf),"%s: %lu",tr(STR_POCKET_WINS),(unsigned long)wins[1]);center(buf);
-    snprintf(buf,sizeof(buf),"%s: %u (%u)",tr(STR_POCKET_PLAYER),blackjack.player.total,blackjack.player.count);center(buf);
+    // Monochrome vector cards; no font-dependent suit glyphs or image assets.
+    const int cardH=std::max(24,std::min(100,(bottom-y-3*(lh+4)-12)/2));
+    const int cardW=std::max(20,std::min(72,cardH*3/4));
+    const int available=std::max(1,content.width-16);
+    auto hand=[&](bool house){
+      const int n=house?blackjack.dealer.count:blackjack.player.count;
+      if(n<=0||y+cardH>bottom)return;
+      const int step=n<=1?cardW:std::max(1,std::min(cardW+5,(available-cardW)/(n-1)));
+      const int start=content.x+(content.width-cardW-(n-1)*step)/2;
+      constexpr const char* ranks[]={"","A","2","3","4","5","6","7","8","9","10","J","Q","K"};
+      constexpr uint8_t shapes[4][5]={{4,14,31,4,14},{10,31,31,14,4},{4,14,31,14,4},{4,14,31,14,14}};
+      for(int i=0;i<n;++i){
+        const int x=start+i*step;
+        renderer.fillRect(x,y,cardW,cardH,false);
+        renderer.drawRect(x,y,cardW,cardH);
+        if(house&&i==1&&!blackjack.outcome){
+          for(int yy=y+5;yy<y+cardH-4;yy+=6)
+            for(int xx=x+5;xx<x+cardW-4;xx+=6)
+              if(((xx-x+yy-y)/6)%2)renderer.fillRect(xx,yy,2,2,true);
+          continue;
+        }
+        const int idx=blackjack.cardIndex(house,i);
+        if(idx<0)continue;
+        const auto rank=blackjack.deck[idx],suit=blackjack.suits[idx];
+        if(rank<1||rank>13||suit>=4)continue;
+        renderer.drawText(UI_10_FONT_ID,x+3,y+2,ranks[rank]);
+        const int scale=std::max(1,std::min(4,(cardW-8)/5));
+        const int sx=x+(cardW-5*scale)/2,sy=y+cardH-5*scale-4;
+        for(int row=0;row<5;++row)for(int col=0;col<5;++col)
+          if(shapes[suit][row]&(1u<<(4-col)))renderer.fillRect(sx+col*scale,sy+row*scale,scale,scale,true);
+      }
+      y+=cardH+6;
+    };
     if(blackjack.outcome)snprintf(buf,sizeof(buf),"%s: %u",tr(STR_POCKET_DEALER),blackjack.dealer.total);
     else snprintf(buf,sizeof(buf),"%s: ?",tr(STR_POCKET_DEALER));center(buf);
+    hand(true);
+    snprintf(buf,sizeof(buf),"%s: %u",tr(STR_POCKET_PLAYER),blackjack.player.total);center(buf);
+    hand(false);
     center(blackjack.outcome==1?tr(STR_POCKET_WIN):blackjack.outcome==2?tr(STR_POCKET_LOSS):blackjack.outcome==3?tr(STR_POCKET_DRAW):tr(STR_POCKET_BJ_HINT));
   }
   const char* confirm=view==View::Calendar?"BE/CE":view==View::Stats?tr(STR_READING_GOAL):view==View::Blackjack?(blackjack.outcome?tr(STR_POCKET_NEW):tr(STR_POCKET_HIT)):tr(STR_SELECT);

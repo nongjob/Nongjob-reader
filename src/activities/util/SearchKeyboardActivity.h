@@ -5,7 +5,10 @@
 class SearchKeyboardActivity final : public Activity {
   std::string title_, text_;
   bool thai_;
-  int selected_=0;
+  int selected_=0, row_=0;
+  bool choosingKey_=false;
+  int rowStart() const;
+  int rowSize() const;
   void activate();
   int count() const;
   uint32_t codepoint(int index) const;

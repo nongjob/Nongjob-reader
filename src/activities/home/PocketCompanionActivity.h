@@ -5,6 +5,8 @@
 class PocketCompanionActivity final : public Activity {
   enum class View : uint8_t { Menu, Calendar, Weather, Stats, OX, Blackjack, Sudoku, Location };
   View view=View::Menu;
+  bool gamesOnly_=false;
+  int initial_=0;
   int selected=0,cursor=0,year=2026,month=1,todayYear=0,todayMonth=0,todayDay=0;
   bool hasDate=false,be=true,saved=true;
   pocket::OX ox;
@@ -23,7 +25,8 @@ class PocketCompanionActivity final : public Activity {
   void enter(View);
   void recordWin(int);
  public:
-  PocketCompanionActivity(GfxRenderer& r,MappedInputManager& i):Activity("PocketCompanion",r,i){}
+  // 0 = all, 1 = calendar, 2 = weather, 3 = reading stats, 4 = games.
+  PocketCompanionActivity(GfxRenderer& r,MappedInputManager& i,int initial=0):Activity("PocketCompanion",r,i),gamesOnly_(initial==4),initial_(initial){}
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;

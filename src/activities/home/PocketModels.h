@@ -52,31 +52,48 @@ struct Hand {
   }
 };
 struct Blackjack {
-  std::array<uint8_t,52> deck{};
+  std::array<uint8_t,52> deck{}, suits{};
   Hand player{},dealer{};
   uint8_t next=0, outcome=0; // 1 player, 2 dealer, 3 tie
   uint8_t hidden=0;
   template<class Random> void reset(Random random) {
     player={};dealer={};next=0;outcome=0;hidden=0;
-    for(int i=0;i<52;++i) deck[i]=i%13+1;
-    for(int i=51;i>0;--i) std::swap(deck[i],deck[random(i+1)%(i+1)]);
+    std::array<uint8_t,52> cards{};
+    for(int i=0;i<52;++i)cards[i]=i;
+    for(int i=51;i>0;--i)std::swap(cards[i],cards[random(i+1)%(i+1)]);
+    for(int i=0;i<52;++i){deck[i]=cards[i]%13+1;suits[i]=cards[i]/13;}
     player.add(deck[next++]);dealer.add(deck[next++]);player.add(deck[next++]);
     hidden=deck[next++]; dealer.add(hidden);
     if(player.total==21||dealer.total==21) settle();
   }
-  bool restore(const std::array<uint8_t,52>& cards, uint8_t hits, bool stood) {
+  bool restore(const std::array<uint8_t,52>& cards, uint8_t hits, bool stood, const std::array<uint8_t,52>* savedSuits=nullptr) {
     if(hits>48)return false;
     int count[14]{};
     for(auto c:cards){if(c<1||c>13)return false;++count[c];}
     for(int c=1;c<=13;++c)if(count[c]!=4)return false;
     Blackjack b;
     b.deck=cards;
+    uint8_t seen[14]{};
+    for(int i=0;i<52;++i){
+      const auto rank=cards[i];
+      const uint8_t suit=savedSuits?(*savedSuits)[i]:static_cast<uint8_t>(__builtin_popcount(seen[rank]));
+      if(suit>=4||(seen[rank]&(1u<<suit)))return false;
+      seen[rank]|=1u<<suit;b.suits[i]=suit;
+    }
     b.player.add(b.deck[b.next++]);b.dealer.add(b.deck[b.next++]);
     b.player.add(b.deck[b.next++]);b.hidden=b.deck[b.next++];b.dealer.add(b.hidden);
     if(b.player.total==21||b.dealer.total==21)b.settle();
     for(int i=0;i<hits;++i){if(b.outcome)return false;b.hit();}
     if(stood&&!b.outcome)b.stand();
     *this=b;return true;
+  }
+  // Deal indices are also the display's source of truth after resume.
+  int cardIndex(bool house,int position) const {
+    const int count=house?dealer.count:player.count;
+    if(position<0||position>=count)return -1;
+    if(position<2)return position*2+(house?1:0);
+    const int index=house?4+(player.count-2)+(position-2):4+(position-2);
+    return index<next&&index<52?index:-1;
   }
   void settle() {
     if(player.total>21) outcome=2;

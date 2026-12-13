@@ -39,7 +39,7 @@ modern_home::Layout modernLayout(GfxRenderer& renderer, bool coverGrid, bool has
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const int top = m.homeTopPadding + m.homeCoverTileHeight + m.homeMenuTopOffset;
   return {safe.x+m.contentSidePadding, top, safe.width-2*m.contentSidePadding,
-          safe.y+safe.height-top-m.verticalSpacing, hasSlot ? 8 : 7};
+          safe.y+safe.height-top-m.verticalSpacing, 8};
 }
 bool modernEnabled(GfxRenderer& renderer, bool coverGrid, bool hasSlot) {
   return modernLayout(renderer, coverGrid, hasSlot).fits(renderer.getLineHeight(UI_10_FONT_ID));
@@ -54,7 +54,8 @@ int HomeActivity::getMenuItemCount() const {
   if (slotItem() != HomeMenuItem::NONE) {
     count++;
   }
-  if (modernEnabled(renderer, !!coverGridUi, slotItem() != HomeMenuItem::NONE)) count += 2;
+  if(coverGridUi)++count;
+  else if(!BoardConfig::hasTouch())count+=4+(modernEnabled(renderer,false,slotItem()!=HomeMenuItem::NONE)?1:0);
   return count;
 }
 
@@ -377,18 +378,18 @@ void HomeActivity::loop() {
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
-    if (modernEnabled(renderer, !!coverGridUi, slotItem() != HomeMenuItem::NONE)) {
-      const int baseCount = slotItem() == HomeMenuItem::NONE ? 5 : 6;
-      if (menuIndex == baseCount) {
-        auto pocket = makeUniqueNoThrow<PocketCompanionActivity>(renderer, mappedInput);
-        if (pocket) activityManager.pushActivity(std::move(pocket));
-        else LOG_ERR("HOME", "OOM: Pocket Companion");
-        return;
+    const int baseCount=(coverGridUi?4:5)+(slotItem()!=HomeMenuItem::NONE?1:0);
+    if(menuIndex>=baseCount&&(coverGridUi||!BoardConfig::hasTouch())){
+      const int shortcut=menuIndex-baseCount;
+      if(!coverGridUi&&shortcut==4){activityManager.goToSettings(SettingsSection::Reader);return;}
+      // Home order: Games, Calendar, Weather, Reading Stats.
+      constexpr int initial[]={4,1,2,3};
+      if((coverGridUi&&shortcut==0)||(!coverGridUi&&shortcut>=0&&shortcut<4)){
+        auto pocket=makeUniqueNoThrow<PocketCompanionActivity>(renderer,mappedInput,coverGridUi?0:initial[shortcut]);
+        if(pocket)activityManager.pushActivity(std::move(pocket));
+        else LOG_ERR("HOME","OOM: Pocket Companion");
       }
-      if (menuIndex == baseCount + 1) {
-        activityManager.goToSettings(SettingsSection::Reader);
-        return;
-      }
+      return;
     }
     switch (indexToMenuItem(menuIndex, slotItem(), !coverGridUi)) {
       case HomeMenuItem::DAILY_VERSE:
@@ -637,12 +638,19 @@ void HomeActivity::render(RenderLock&&) {
   }
 
   const auto layout = modernLayout(renderer, false, slotItem() != HomeMenuItem::NONE);
-  if (layout.fits(renderer.getLineHeight(UI_10_FONT_ID))) {
-    menuItems.push_back(tr(STR_POCKET_HOME));
-    menuItems.push_back(tr(STR_CAT_READER));
-    const int selected = selectorIndex - static_cast<int>(recentBooks.size());
-    for (int i = 0; i < static_cast<int>(menuItems.size()); ++i) {
-      const auto tile = layout.tile(i);
+  const bool modern=layout.fits(renderer.getLineHeight(UI_10_FONT_ID));
+  if(!BoardConfig::hasTouch()){
+    for(const char* label:{tr(STR_POCKET_GAMES),tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS)}){
+      menuItems.push_back(label);menuIcons.push_back(UIIcon::Blocks);
+    }
+    if(modern){menuItems.push_back(tr(STR_CAT_READER));menuIcons.push_back(Settings);}
+  }
+  const int selected=metrics.homeContinueReadingInMenu?selectorIndex:selectorIndex-static_cast<int>(recentBooks.size());
+  if (modern) {
+    const int first=std::max(0,selected)/layout.count*layout.count;
+    const int last=std::min(static_cast<int>(menuItems.size()),first+layout.count);
+    for (int i = first; i < last; ++i) {
+      const auto tile = layout.tile(i-first);
       const bool active = i == selected;
       if (active) renderer.fillRect(tile.x, tile.y, tile.width, tile.height, true);
       else renderer.drawRect(tile.x, tile.y, tile.width, tile.height);
@@ -651,15 +659,15 @@ void HomeActivity::render(RenderLock&&) {
           UI_10_FONT_ID, menuItems[i], 2, !active);
     }
   } else {
-  GUI.drawButtonMenu(
-      renderer,
-      Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
-           pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
-                         metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
-      static_cast<int>(menuItems.size()),
-      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
-      [&menuItems](int index) { return std::string(menuItems[index]); },
-      [&menuIcons](int index) { return menuIcons[index]; });
+    const int top=metrics.homeTopPadding+metrics.homeCoverTileHeight+metrics.homeMenuTopOffset;
+    const int available=pageHeight-top-metrics.buttonHintsHeight-metrics.verticalSpacing;
+    const int total=static_cast<int>(menuItems.size());
+    const int capacity=BoardConfig::hasTouch()?total:std::max(1,available/std::max(1,GUI.getMenuRowHeight(renderer)+metrics.menuSpacing));
+    const int first=std::max(0,selected)/capacity*capacity;
+    GUI.drawButtonMenu(renderer,Rect{content.x,top,content.width,available},
+      std::min(capacity,total-first),selected-first,
+      [&menuItems,first](int index){return std::string(menuItems[first+index]);},
+      [&menuIcons,first](int index){return menuIcons[first+index];});
   }
 
   const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
