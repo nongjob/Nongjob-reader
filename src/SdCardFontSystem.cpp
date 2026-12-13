@@ -7,6 +7,7 @@
 #include <HalMemory.h>
 #include <HalStorage.h>
 #include <IndicScripts.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <TtfEpdFont.h>
@@ -466,7 +467,8 @@ void SdCardFontSystem::releaseForStorage(GfxRenderer& renderer) {
   unloadTtf(renderer);
 #endif
   unloadCpfonts(renderer);
-  applyUiFont(renderer, "");
+  // Storage is about to leave firmware control. Never reopen SD fonts here.
+  applyUiFont(renderer, "", false);
 }
 
 void SdCardFontSystem::unloadCpfonts(GfxRenderer& renderer) {
@@ -514,7 +516,25 @@ bool SdCardFontSystem::loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRend
   return true;
 }
 
-bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
+bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want, bool allowLanguageDefault) {
+  const bool defaultRequested = *want == '\0';
+  // The built-in Ubuntu UI faces lack Thai glyphs. Prefer a complete
+  // Thai SD family for the Default UI font independently of reader font.
+  // Keep the saved UI selection empty, so switching language restores Default.
+  // Do not load SD fonts when storage is being handed off.
+  if (defaultRequested && allowLanguageDefault && I18N.getLanguage() == Language::TH) {
+    const char* candidates[] = {"Sarabun", "NotoSansThai"};
+    const auto& reader = manager_.currentFamilyName();
+    if (reader == "NotoSansThai") std::swap(candidates[0], candidates[1]);
+    for (const char* candidate : candidates) {
+      const auto* family = registry_.findFamily(candidate);
+      if (family && !family->vector && supportsUiFont(*family)) {
+        want = candidate;
+        break;
+      }
+    }
+    if (*want == '\0') LOG_ERR("SDFS", "Thai UI: install Sarabun or NotoSansThai cpfonts at 8/10/12 pt");
+  }
 #if CROSSPOINT_VECTOR_FONTS
   unloadUiTtf(renderer);
   uiTtfFailed_.store(false, std::memory_order_relaxed);
@@ -555,7 +575,7 @@ bool SdCardFontSystem::applyUiFont(GfxRenderer& renderer, const char* want) {
 #if CROSSPOINT_VECTOR_FONTS
   setupTtfUiFallbacks(renderer);
 #endif
-  return *want == '\0';
+  return defaultRequested;
 }
 
 void SdCardFontSystem::restoreBuiltinUiFonts(GfxRenderer& renderer) {

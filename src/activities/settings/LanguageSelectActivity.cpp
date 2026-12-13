@@ -9,6 +9,7 @@
 #include "CrossPointSettings.h"
 #include "I18nKeys.h"
 #include "MappedInputManager.h"
+#include "SdCardFontSystem.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -52,7 +53,14 @@ void LanguageSelectActivity::activateIndex(const int index) {
 
   {
     RenderLock lock(*this);
+    const auto oldLanguage = I18N.getLanguage();
     I18N.setLanguage(static_cast<Language>(langIndex));
+    // Refresh automatic UI font selection only when crossing the Thai
+    // language boundary. Explicit user-selected UI fonts are preserved.
+    if (SETTINGS.uiFontFamilyName[0] == '\0' &&
+        ((oldLanguage == Language::TH) != (I18N.getLanguage() == Language::TH))) {
+      sdFontSystem.applyUiFont(renderer, "");
+    }
   }
 
   SETTINGS.language = langIndex;

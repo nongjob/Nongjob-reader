@@ -46,7 +46,7 @@ class SdCardFontSystem {
   /// Bind the UI font to an installed family or the built-ins (empty name).
   /// Returns false on failure, with the built-ins restored. The caller holds
   /// RenderLock after startup.
-  bool applyUiFont(GfxRenderer& renderer, const char* name);
+  bool applyUiFont(GfxRenderer& renderer, const char* name, bool allowLanguageDefault = true);
   const char* activeUiFontName() const;
 #if CROSSPOINT_VECTOR_FONTS
   bool uiTtfFailed() const { return uiTtfFailed_.load(std::memory_order_relaxed); }

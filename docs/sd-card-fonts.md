@@ -315,3 +315,19 @@ To list all presets with codepoint counts:
 `--fallback-regular`, `--fallback-bold`, `--fallback-italic`, `--fallback-bolditalic` — a second font that fills the code points the style's font lacks. In `sd-fonts.yaml`, set this per family with `fallback:`. The device loads at most 4096 intervals per style, and each gap of missing code points between two supported code points adds one interval. A CJK font that covers only part of the kanji block can exceed that limit; a fuller fallback such as Noto Sans/Serif CJK closes the gaps. The converted font includes the fallback's glyphs, so for a catalog font the fallback's license notice must also be in `licenses/fonts.txt`.
 
 Install custom fonts via the web interface or manual SD card copy.
+
+### Thai menus on Xteink X3
+
+Ubuntu built-in UI fonts do not contain Thai glyph coverage. For Thai menus,
+install Sarabun or NotoSansThai with 8, 10 and 12 pt .cpfont files in its own
+directory under /fonts or /.fonts. The Thai SD font workflow produces an
+archive with a fonts directory that can be copied to the SD root.
+With Thai language and UI Font set to Default, firmware now attempts to load
+one of these families as the UI font independently of the reader font.
+Explicit UI font selections are preserved; choose a Thai-capable family
+manually if necessary. This is not a built-in Thai glyph set: an absent
+or unloadable SD font (including insufficient heap) can still leave missing
+glyphs. Keep English selected for recovery if Thai is unreadable.
+Reboot after copying the font files. The reader font selection and
+Bible/EPUB rendering are unchanged. Test actual menus, small labels,
+bold headers, mixed-language titles and stacked Thai marks on hardware.

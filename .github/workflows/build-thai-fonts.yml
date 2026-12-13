@@ -2,6 +2,13 @@ name: Build Thai SD Card Fonts
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/pocket-companion]
+    paths:
+      - '.github/workflows/build-thai-fonts.yml'
+      - 'lib/EpdFont/scripts/sd-fonts.yaml'
+      - 'lib/EpdFont/scripts/shaping_blob.py'
+      - 'lib/EpdFont/scripts/fontconvert_sdcard.py'
 
 jobs:
   build-thai-fonts:
@@ -35,13 +42,21 @@ jobs:
       - name: Build Thai SD card fonts
         run: python3 lib/EpdFont/scripts/build-sd-fonts.py --clean --verbose -j 1
 
-      - name: Collect .cpfont files
+      - name: Collect SD-ready family directories
         run: |
-          mkdir -p dist
-          find lib/EpdFont/scripts/output -name '*.cpfont' -exec cp {} dist/ \;
+          mkdir -p dist/fonts
+          for family in Sarabun NotoSansThai; do
+            src="lib/EpdFont/scripts/output/$family"
+            for size in 8 10 12; do
+              test -s "$src/${family}_${size}.cpfont"
+            done
+            cp -r "$src" dist/fonts/
+          done
+          cp licenses/fonts.txt dist/fonts/LICENSE
 
       - name: Upload Thai fonts
         uses: actions/upload-artifact@v4
         with:
           name: thai-sd-fonts
-          path: dist/*.cpfont
+          path: dist/
+          if-no-files-found: error

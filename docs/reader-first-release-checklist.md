@@ -16,3 +16,10 @@ Scope: selected Final Master Plan only, branch feature/pocket-companion, Xteink 
 - [ ] Final Stable: physical X3 acceptance verified. Never substitute CI static RAM for runtime heap.
 
 Track actual branch head and CI each run; avoid duplicate work, canceling an active build or overwriting concurrent commits. Existing automation should resume here and update this checklist with evidence.
+
+## Device feedback: Build 32 Thai UI
+User reports Bible works but Thai menu text appears as strange characters.
+Built-in Ubuntu UI faces and SD reader fonts have separate coverage.
+Automatic Thai UI selection for Default and SD-ready font packaging are
+added; CI and physical Thai menu verification pending. Keep this issue
+open until actual X3 menus are readable. Missing SD fonts still require installation.
