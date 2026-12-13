@@ -352,9 +352,8 @@ int GfxRenderer::resolveTextFontId(const int fontId, const char* text, const Epd
                                    fallbackData && fallbackData->shapeHandler,
                                    [&](uint32_t cp) { return primary.hasCodepoint(cp, style); },
                                    [&](uint32_t cp) { return fallback.hasCodepoint(cp, style); })) return fallbackFontId;
-    // Keep the legacy missing-glyph policy when neither font shapes the full text.
-    // Never replace a complete shaping primary with a partial fallback.
-    if (primaryData && primaryData->shapeHandler) return fontId;
+    // If no complete shaping fallback qualifies, preserve the existing
+    // missing-glyph behavior (a shaping handler may cover another script).
   }
   const char* cursor = text;
   uint32_t cp;
