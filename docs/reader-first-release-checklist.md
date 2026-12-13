@@ -32,3 +32,13 @@ remains preferable. Confirm Flash <=85%, Thai menus, mixed Bible references,
 Buddhist date, stacked marks and no-SD-font boot on a physical X3 before
 marking this issue resolved. Local builds must run the generator first.
 CI concurrency now preserves the running measurement when another commit arrives.
+
+## Pocket Companion increment
+Settings > General > Pocket Companion adds a monthly calendar (BE/CE),
+recent reading time (bounded 64 KiB log tail; not full history), cached
+7-day forecast with city presets and three games (OX vs simple computer,
+simulated Blackjack, one Sudoku puzzle with digit permutations). Wins saved
+on SD; game resume, full history/goals/streaks and more Sudoku puzzles remain
+pending. Weather retains manual custom location until user explicitly selects
+a preset; no new background network task; older 3-day caches still work.
+UI and heap/device testing pending; five pure model tests added.

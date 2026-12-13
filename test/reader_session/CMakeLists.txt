@@ -1,11 +1,13 @@
 add_executable(ReaderSessionTest
   ReaderSessionTest.cpp
   ProgressRecoveryTest.cpp
+  PocketModelsTest.cpp
   ${REPO_ROOT}/src/activities/reader/ReaderSession.cpp
 )
 
 target_include_directories(ReaderSessionTest PRIVATE
   ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/home
 )
 
 target_link_libraries(ReaderSessionTest PRIVATE

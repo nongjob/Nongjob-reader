@@ -43,7 +43,8 @@ struct Weather {
   time_t fetched = 0;
   float temp = 0;
   int code = 0;
-  Forecast days[3];
+  Forecast days[7];
+  int count = 0;
 };
 
 time_t utcNow() {
@@ -93,7 +94,10 @@ bool parseWeather(JsonVariantConst data, Weather& out) {
   out.temp = current["temperature_2m"].as<float>();
   out.code = current["weather_code"].as<int>();
   if (!std::isfinite(out.temp) || std::abs(out.temp) > 100 || out.code < 0 || out.code > 99) return false;
-  for (int i = 0; i < 3; ++i) {
+  out.count = 0;
+  const int count = std::min(7, static_cast<int>(daily["time"].size()));
+  if (count < 3) return false;
+  for (int i = 0; i < count; ++i) {
     const char* date = daily["time"][i] | "";
     if (strlen(date) != 10 || !daily["temperature_2m_max"][i].is<float>() ||
         !daily["temperature_2m_min"][i].is<float>() || !daily["precipitation_probability_max"][i].is<int>() ||
@@ -106,6 +110,7 @@ bool parseWeather(JsonVariantConst data, Weather& out) {
     d.code = daily["weather_code"][i].as<int>();
     if (!std::isfinite(d.high) || !std::isfinite(d.low) || std::abs(d.high) > 100 ||
         std::abs(d.low) > 100 || d.low > d.high || d.rain < 0 || d.rain > 100 || d.code < 0 || d.code > 99) return false;
+    ++out.count;
   }
   return true;
 }
@@ -162,7 +167,7 @@ void refreshWeather() {
   snprintf(url, sizeof(url),
            "https://api.open-meteo.com/v1/forecast?latitude=%.5f&longitude=%.5f"
            "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,"
-           "temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3",
+           "temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7",
            loc.lat, loc.lon);
   std::string raw;
   if (!HttpDownloader::fetchUrl(url, [&](const uint8_t* bytes, size_t n) {
@@ -183,6 +188,23 @@ void refreshWeather() {
   writeJson(CACHE, doc);
 }
 
+bool setLocation(const char* name,double lat,double lon) {
+  JsonDocument doc;doc["name"]=name;doc["latitude"]=lat;doc["longitude"]=lon;
+  return writeJson(CONFIG,doc);
+}
+
+void renderForecast(GfxRenderer& renderer,int top,int bottom) {
+  Location loc; Weather w;
+  const int line=renderer.getLineHeight(UI_10_FONT_ID);
+  int y=top; char buf[100];
+  auto center=[&](const char* text){if(y+line<=bottom)renderer.drawCenteredText(UI_10_FONT_ID,y,text);y+=line+4;};
+  if(!location(loc)||!cached(loc,w)){center("No cached forecast");center("Select city; connect Wi-Fi");center("Forecast refreshes at sleep");return;}
+  center(loc.name.c_str());
+  snprintf(buf,sizeof(buf),"%.0f C | %s",w.temp,description(w.code));center(buf);
+  for(int i=0;i<w.count;++i){const auto& d=w.days[i];snprintf(buf,sizeof(buf),"%s %.0f/%.0f C %d%%",d.date.c_str()+5,d.high,d.low,d.rain);center(buf);}
+  const time_t now=utcNow();
+  center(now<w.fetched||now-w.fetched>=REFRESH_SECONDS?"Cached | Open-Meteo":"Updated | Open-Meteo");
+}
 void render(GfxRenderer& renderer) {
   renderer.clearScreen();
   const int width = renderer.getScreenWidth();
@@ -234,7 +256,8 @@ void render(GfxRenderer& renderer) {
     for (const auto& name : names) center(UI_10_FONT_ID, name.c_str());
     snprintf(buf, sizeof(buf), "%.0f C  |  %s", w.temp, description(w.code));
     center(UI_12_FONT_ID, buf);
-    for (const auto& d : w.days) {
+    for (int i = 0; i < std::min(3, w.count); ++i) {
+      const auto& d = w.days[i];
       snprintf(buf, sizeof(buf), "%s   %.0f/%.0f C   %s   %d%%", d.date.c_str()+5,
                d.high, d.low, description(d.code), d.rain);
       center(UI_10_FONT_ID, buf);

@@ -1,0 +1,154 @@
+#include "PocketCompanionActivity.h"
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <HalClock.h>
+#include <HalStorage.h>
+#include <I18n.h>
+#include <esp_random.h>
+#include <cstdio>
+#include <ctime>
+#include "activities/boot_sleep/SmartSleepDashboard.h"
+#include "components/UITheme.h"
+#include "fontIds.h"
+#include "sync/ReadingSessionLog.h"
+namespace {
+constexpr char SCORES[]="/.crosspoint/pocket-scores.json";
+constexpr char TMP[]="/.crosspoint/pocket-scores.tmp";
+struct Place {const char* name;double lat,lon;};
+constexpr Place places[]={{"Bangkok",13.7563,100.5018},{"Chiang Mai",18.7883,98.9853},{"Sydney",-33.8688,151.2093},{"Melbourne",-37.8136,144.9631},{"Canberra",-35.2809,149.1300},{"Yass",-34.8400,148.9100}};
+constexpr int placeCount=sizeof(places)/sizeof(places[0]);
+}
+void PocketCompanionActivity::loadScores(){
+  std::string raw;JsonDocument d;
+  if(Storage.readFileToString("PKT",SCORES,512,raw)&&!deserializeJson(d,raw))
+    for(int i=0;i<3;++i) wins[i]=std::min<uint32_t>(d["wins"][i]|0u,999999u);
+}
+void PocketCompanionActivity::saveScores(){
+  JsonDocument d;for(auto n:wins)d["wins"].add(n);
+  String raw;serializeJson(d,raw);
+  saved=Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile(TMP,raw)&&Storage.replaceFile(TMP,SCORES);
+}
+void PocketCompanionActivity::recordWin(int i){if(wins[i]<999999)++wins[i];saveScores();}
+void PocketCompanionActivity::onEnter(){Activity::onEnter();loadScores();requestUpdate();}
+void PocketCompanionActivity::enter(View v){
+  view=v;cursor=0;
+  if(v==View::Calendar||v==View::Stats){
+    time_t now=time(nullptr),rtc;if(halClock.utcNow(rtc)&&rtc>=1704067200)now=rtc;
+    tm local{};hasDate=now>=1704067200&&localtime_r(&now,&local);
+    if(hasDate){todayYear=year=local.tm_year+1900;todayMonth=month=local.tm_mon+1;todayDay=local.tm_mday;}
+    if(v==View::Stats){auto s=readingSessionLog::recentSummary(now);todaySeconds=s.todaySeconds;weekSeconds=s.weekSeconds;statsPartial=s.partial;}
+  }
+  if(v==View::OX)ox={};
+  if(v==View::Blackjack)blackjack.reset([](unsigned n){return esp_random()%n;});
+  if(v==View::Sudoku)sudoku.reset(esp_random());
+  requestUpdate();
+}
+void PocketCompanionActivity::loop(){
+  using B=MappedInputManager::Button;
+  if(mappedInput.wasReleased(B::Back)){
+    if(view==View::Menu){finish();return;}
+    view=View::Menu;cursor=0;requestUpdate();return;
+  }
+  const bool left=mappedInput.wasReleased(B::Left),right=mappedInput.wasReleased(B::Right);
+  const bool up=mappedInput.wasReleased(B::Up),down=mappedInput.wasReleased(B::Down);
+  const bool ok=mappedInput.wasReleased(B::Confirm);
+  if(!(left||right||up||down||ok))return;
+  const int delta=(left||up)?-1:1;
+  switch(view){
+    case View::Menu:
+      if(ok){constexpr View entries[]={View::Calendar,View::Weather,View::Stats,View::OX,View::Blackjack,View::Sudoku,View::Location};enter(entries[selected]);return;}
+      selected=(selected+7+delta)%7;break;
+    case View::Calendar:
+      if(ok)be=!be;
+      else if(hasDate){int next=year*12+month-1+delta;if(next>=2000*12&&next<2100*12){year=next/12;month=next%12+1;}}
+      break;
+    case View::Weather: if(ok)enter(View::Location);break;
+    case View::Stats: break;
+    case View::Location:
+      if(ok){const auto& p=places[cursor];saved=smartSleep::setLocation(p.name,p.lat,p.lon);if(saved){view=View::Weather;cursor=0;}}
+      else cursor=(cursor+placeCount+delta)%placeCount;
+      break;
+    case View::OX:
+      if(ok){if(ox.outcome())ox={};else if(ox.play(cursor,1)){ox.reply();if(ox.outcome()==1)recordWin(0);}}
+      else cursor=(cursor+9+(up?-3:down?3:delta))%9;
+      break;
+    case View::Blackjack:
+      if(blackjack.outcome){if(ok)blackjack.reset([](unsigned n){return esp_random()%n;});}
+      else {if(ok)blackjack.hit();else if(right||down)blackjack.stand();if(blackjack.outcome==1)recordWin(1);}
+      break;
+    case View::Sudoku:
+      if(ok){if(sudoku.solved())sudoku.reset(esp_random());else if(sudoku.cycle(cursor)&&sudoku.solved())recordWin(2);}
+      else cursor=(cursor+81+(up?-9:down?9:delta))%81;
+      break;
+  }
+  requestUpdate();
+}
+void PocketCompanionActivity::render(RenderLock&&){
+  renderer.clearScreen();
+  const auto& m=UITheme::getInstance().getMetrics();
+  const auto content=UITheme::getInstance().getContentArea(renderer);
+  const int w=renderer.getScreenWidth(),top=m.topPadding+m.headerHeight+m.verticalSpacing;
+  const int bottom=renderer.getScreenHeight()-m.buttonHintsHeight-m.verticalSpacing;
+  const int lh=renderer.getLineHeight(UI_10_FONT_ID);
+  const char* labels[]={tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS),tr(STR_POCKET_OX),"Blackjack","Sudoku",tr(STR_POCKET_LOCATION)};
+  const char* title=tr(STR_POCKET_HOME);
+  if(view!=View::Menu){const int idx=view==View::Location?6:static_cast<int>(view)-1;title=labels[idx];}
+  GUI.drawHeader(renderer,Rect{0,m.topPadding,w,m.headerHeight},title,nullptr,false);
+  char buf[96];int y=top;
+  auto center=[&](const char* s){if(y+lh<=bottom)renderer.drawCenteredText(UI_10_FONT_ID,y,s);y+=lh+4;};
+  auto number=[&](int v,int x,int yy,int width){snprintf(buf,sizeof(buf),"%d",v);renderer.drawText(UI_10_FONT_ID,x+(width-renderer.getTextWidth(UI_10_FONT_ID,buf))/2,yy,buf);};
+  if(view==View::Menu||view==View::Location){
+    // Fixed-window list: all rows remain reachable on small screens.
+    const int n=view==View::Menu?7:placeCount,sel=view==View::Menu?selected:cursor;
+    const int rows=std::max(1,(bottom-top-lh)/(lh+10)),start=std::max(0,std::min(sel-rows/2,n-rows));
+    for(int i=start;i<n&&i<start+rows;++i){
+      const bool active=i==sel;const char* label=view==View::Menu?labels[i]:places[i].name;
+      if(active)renderer.fillRect(content.x+4,y,content.width-8,lh+8,true);
+      renderer.drawText(UI_10_FONT_ID,content.x+12,y+4,label,!active);y+=lh+10;
+    }
+    if(view==View::Location){center(tr(STR_POCKET_LOCATION_HINT));if(!saved)center(tr(STR_POCKET_SAVE_ERROR));}
+  } else if(view==View::Calendar){
+    if(!hasDate)center(tr(STR_POCKET_SET_CLOCK));
+    else {
+      snprintf(buf,sizeof(buf),"%02d / %d %s",month,year+(be?543:0),be?"BE":"CE");center(buf);
+      const int cell=std::min((content.width-12)/7,std::max(1,(bottom-y)/7)),x=(w-cell*7)/2;
+      const char* days[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
+      for(int i=0;i<7;++i)renderer.drawText(UI_10_FONT_ID,x+i*cell+(cell-renderer.getTextWidth(UI_10_FONT_ID,days[i]))/2,y,days[i]);
+      y+=cell;
+      for(int d=1;d<=pocket::daysInMonth(year,month);++d){int pos=pocket::weekday(year,month,1)+d-1,xx=x+pos%7*cell,yy=y+pos/7*cell;
+        if(year==todayYear&&month==todayMonth&&d==todayDay)renderer.drawRect(xx,yy,cell,cell);
+        number(d,xx,yy+(cell-lh)/2,cell);
+      }
+    }
+  } else if(view==View::Weather){
+    smartSleep::renderForecast(renderer,top,bottom);
+  } else if(view==View::Stats){
+    if(!hasDate)center(tr(STR_POCKET_SET_CLOCK));
+    else {center(tr(STR_POCKET_TODAY));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(todaySeconds/3600),(unsigned long)(todaySeconds/60%60));center(buf);
+      center(tr(STR_POCKET_WEEK));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(weekSeconds/3600),(unsigned long)(weekSeconds/60%60));center(buf);if(statsPartial)center(tr(STR_POCKET_PARTIAL));}
+  } else if(view==View::OX||view==View::Sudoku){
+    const bool isOx=view==View::OX;const int n=isOx?3:9;
+    snprintf(buf,sizeof(buf),"%s: %lu",tr(STR_POCKET_WINS),(unsigned long)wins[isOx?0:2]);center(buf);
+    const int cell=std::max(1,std::min((content.width-10)/n,(bottom-y-2*lh-8)/n)),x=(w-n*cell)/2;
+    for(int i=0;i<n*n;++i){int xx=x+i%n*cell,yy=y+i/n*cell;
+      renderer.drawRect(xx,yy,cell,cell);
+      if(i==cursor&&cell>4)renderer.drawRect(xx+2,yy+2,cell-4,cell-4);
+      if(isOx){const char* s=ox.cells[i]==1?"X":ox.cells[i]==2?"O":"";renderer.drawText(UI_10_FONT_ID,xx+(cell-renderer.getTextWidth(UI_10_FONT_ID,s))/2,yy+(cell-lh)/2,s);}
+      else if(sudoku.cells[i]){number(sudoku.cells[i],xx,yy+(cell-lh)/2,cell);if(sudoku.fixed[i])renderer.fillRect(xx+3,yy+cell-3,std::max(1,cell-6),1);}
+    }
+    if(!isOx)for(int i=3;i<9;i+=3){renderer.drawLine(x+i*cell,y,x+i*cell,y+9*cell,2,true);renderer.drawLine(x,y+i*cell,x+9*cell,y+i*cell,2,true);}
+    y+=n*cell+4;
+    const int outcome=isOx?ox.outcome():(sudoku.solved()?1:0);
+    center(outcome==1?tr(STR_POCKET_WIN):outcome==2?tr(STR_POCKET_LOSS):outcome==3?tr(STR_POCKET_DRAW):isOx?tr(STR_POCKET_PLAY):tr(STR_POCKET_CYCLE));
+  } else if(view==View::Blackjack){
+    snprintf(buf,sizeof(buf),"%s: %lu",tr(STR_POCKET_WINS),(unsigned long)wins[1]);center(buf);
+    snprintf(buf,sizeof(buf),"%s: %u (%u)",tr(STR_POCKET_PLAYER),blackjack.player.total,blackjack.player.count);center(buf);
+    if(blackjack.outcome)snprintf(buf,sizeof(buf),"%s: %u",tr(STR_POCKET_DEALER),blackjack.dealer.total);
+    else snprintf(buf,sizeof(buf),"%s: ?",tr(STR_POCKET_DEALER));center(buf);
+    center(blackjack.outcome==1?tr(STR_POCKET_WIN):blackjack.outcome==2?tr(STR_POCKET_LOSS):blackjack.outcome==3?tr(STR_POCKET_DRAW):tr(STR_POCKET_BJ_HINT));
+  }
+  const char* confirm=view==View::Calendar?"BE/CE":view==View::Blackjack?(blackjack.outcome?tr(STR_POCKET_NEW):tr(STR_POCKET_HIT)):tr(STR_SELECT);
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),confirm,tr(STR_DIR_LEFT),view==View::Blackjack?tr(STR_POCKET_STAND):tr(STR_DIR_RIGHT));
+  GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
+  renderer.displayBuffer();
+}

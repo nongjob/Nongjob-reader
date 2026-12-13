@@ -28,5 +28,8 @@ bool append(const std::string& document, const std::string& bookPath, const std:
 // Uploads sessions the configured account has not acknowledged, oldest first.
 // One call sends a bounded number; the rest follow on later syncs.
 bool upload(SyncRequest& sync);
+struct RecentSummary { uint32_t todaySeconds=0,weekSeconds=0; bool partial=false; };
+// Recent, bounded local summary; does not alter sync or log.
+RecentSummary recentSummary(int64_t now);
 
 }  // namespace readingSessionLog

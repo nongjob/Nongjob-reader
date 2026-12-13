@@ -155,6 +155,32 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
   return written;
 }
 
+readingSessionLog::RecentSummary readingSessionLog::recentSummary(int64_t now) {
+  RecentSummary out;
+  if(now<MIN_START || !Storage.exists(LOG_PATH)) return out;
+  HalFile file=Storage.open(LOG_PATH);if(!file){out.partial=true;return out;}
+  time_t stamp=static_cast<time_t>(now);tm local{};if(!localtime_r(&stamp,&local)){out.partial=true;return out;}
+  local.tm_hour=0;local.tm_min=0;local.tm_sec=0;local.tm_isdst=-1;
+  const int64_t today=mktime(&local);
+  local.tm_mday-=6;local.tm_isdst=-1;const int64_t week=mktime(&local);
+  constexpr size_t MAX_BYTES=64*1024;
+  const size_t end=file.size();size_t offset=end>MAX_BYTES?end-MAX_BYTES:0;
+  out.partial=offset!=0;
+  char line[MAX_LINE+1];
+  if(offset && !readLine(file,offset,line,sizeof(line))) return out;
+  while(offset<end && readLine(file,offset,line,sizeof(line))){
+    if(!*line)continue;
+    JsonDocument d;if(deserializeJson(d,line))continue;
+    const int64_t start=d["start"]|int64_t(0);
+    const uint32_t secs=d["secs"]|0u;
+    if(start<MIN_START||start>now||secs>MAX_SECONDS)continue;
+    const int64_t stop=std::min<int64_t>(now,start+secs);
+    auto overlap=[&](int64_t boundary){return static_cast<uint32_t>(std::max<int64_t>(0,stop-std::max(start,boundary)));};
+    out.todaySeconds=std::min<uint32_t>(86400,out.todaySeconds+overlap(today));
+    out.weekSeconds=std::min<uint32_t>(7*86400,out.weekSeconds+overlap(week));
+  }
+  return out;
+}
 bool readingSessionLog::upload(SyncRequest& sync) {
   if (!Storage.exists(LOG_PATH)) return true;
   HalFile file = Storage.open(LOG_PATH);

@@ -1,0 +1,85 @@
+#pragma once
+#include <array>
+#include <algorithm>
+#include <cstdint>
+namespace pocket {
+inline constexpr bool leap(int y) { return y%4==0 && (y%100!=0 || y%400==0); }
+inline constexpr int daysInMonth(int y,int m) {
+  constexpr int days[]={31,28,31,30,31,30,31,31,30,31,30,31};
+  return m>=1 && m<=12 ? days[m-1]+(m==2 && leap(y)) : 0;
+}
+// Gregorian, Sunday=0, supported UI years 2000..2099.
+inline constexpr int weekday(int y,int m,int d) {
+  constexpr int offsets[]={0,3,2,5,0,3,5,1,4,6,2,4};
+  if(m<1||m>12) return 0;
+  if(m<3) --y;
+  return (y+y/4-y/100+y/400+offsets[m-1]+d)%7;
+}
+struct OX {
+  std::array<uint8_t,9> cells{};
+  uint8_t outcome() const {
+    constexpr int lines[][3]={{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
+    for(auto& l:lines) if(cells[l[0]] && cells[l[0]]==cells[l[1]] && cells[l[1]]==cells[l[2]]) return cells[l[0]];
+    return std::find(cells.begin(),cells.end(),0)==cells.end()?3:0;
+  }
+  bool play(int index,uint8_t player) {
+    if(index<0||index>=9||cells[index]||outcome()||player<1||player>2) return false;
+    cells[index]=player; return true;
+  }
+  // Win or block immediately, then center/corners/edges.
+  void reply() {
+    if(outcome()) return;
+    for(uint8_t p:{2,1}) for(int i=0;i<9;++i) if(!cells[i]) {
+      cells[i]=p; const bool wins=outcome()==p; cells[i]=0;
+      if(wins){play(i,2);return;}
+    }
+    for(int i:{4,0,2,6,8,1,3,5,7}) if(play(i,2)) return;
+  }
+};
+struct Hand {
+  uint8_t total=0,aces=0,count=0;
+  void add(uint8_t rank) {
+    if(rank<1||rank>13) return;
+    total+=rank==1?11:std::min<uint8_t>(10,rank);
+    if(rank==1) ++aces;
+    ++count;
+    while(total>21&&aces){total-=10;--aces;}
+  }
+};
+struct Blackjack {
+  std::array<uint8_t,52> deck{};
+  Hand player{},dealer{};
+  uint8_t next=0, outcome=0; // 1 player, 2 dealer, 3 tie
+  uint8_t hidden=0;
+  template<class Random> void reset(Random random) {
+    player={};dealer={};next=0;outcome=0;hidden=0;
+    for(int i=0;i<52;++i) deck[i]=i%13+1;
+    for(int i=51;i>0;--i) std::swap(deck[i],deck[random(i+1)%(i+1)]);
+    player.add(deck[next++]);dealer.add(deck[next++]);player.add(deck[next++]);
+    hidden=deck[next++]; dealer.add(hidden);
+    if(player.total==21||dealer.total==21) settle();
+  }
+  void settle() {
+    if(player.total>21) outcome=2;
+    else if(dealer.total>21||player.total>dealer.total) outcome=1;
+    else if(player.total<dealer.total) outcome=2; else outcome=3;
+  }
+  void hit() { if(!outcome&&next<deck.size()){player.add(deck[next++]);if(player.total>21)outcome=2;else if(player.total==21)stand();} }
+  void stand() { if(outcome)return;while(dealer.total<17&&next<deck.size()) dealer.add(deck[next++]);settle(); }
+};
+struct Sudoku {
+  std::array<uint8_t,81> cells{}, solution{};
+  std::array<bool,81> fixed{};
+  void reset(unsigned seed) {
+    constexpr char puzzle[]="530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+    constexpr char answer[]="534678912672195348198342567859761423426853791713924856961537284287419635345286179";
+    // Digit relabeling preserves the puzzle's unique solution.
+    for(int i=0;i<81;++i){
+      const auto digit=[seed](char c){return static_cast<uint8_t>(c=='0'?0:1+(c-'1'+seed%9)%9);};
+      cells[i]=digit(puzzle[i]);solution[i]=digit(answer[i]);fixed[i]=cells[i]!=0;
+    }
+  }
+  bool cycle(int i){if(i<0||i>=81||fixed[i])return false;cells[i]=(cells[i]+1)%10;return true;}
+  bool solved() const {return cells==solution;}
+};
+} // namespace pocket
