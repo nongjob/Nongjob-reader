@@ -77,7 +77,7 @@ constexpr const ScriptInfo* scriptOf(const uint32_t cp) {
 constexpr size_t indexOf(const ScriptInfo& script) { return static_cast<size_t>(&script - SCRIPTS); }
 
 // True when the UTF-8 at `p` starts a codepoint of the Indic blocks:
-// U+0900-U+0DFF encode as E0 A4 xx .. E0 B7 xx.
+// U+0900-U+0E7F encode as E0 A4 xx .. E0 B9 xx.
 inline bool startsIndic(const unsigned char* p) { return p[0] == 0xE0 && p[1] >= 0xA4 && p[1] <= 0xB9; }
 
 // True when `utf8` contains any codepoint of the Indic blocks. A byte scan.
@@ -110,7 +110,7 @@ struct CodepointRange {
 };
 
 // Every combining sign of the Indic blocks: Unicode 15 general categories Mn
-// and Mc in U+0900-U+0DFF (vowel signs, nuktas, viramas, candrabindu,
+// and Mc in U+0900-U+0E7F (vowel signs, nuktas, viramas, candrabindu,
 // anusvara, visarga, stress and length marks). Sorted.
 inline constexpr CodepointRange DEPENDENT_SIGNS[] = {
     // Devanagari
@@ -214,6 +214,22 @@ constexpr bool isDependentSign(const uint32_t cp) {
   return false;
 }
 
+// Thai uses leading spacing vowels and trailing spacing vowels as well as
+// combining signs. This is a conservative cluster boundary, not a dictionary
+// word boundary. Share it between normal and emergency wrapping.
+constexpr bool isThai(const uint32_t cp) { return cp >= 0x0E01 && cp <= 0x0E5B; }
+constexpr bool isThaiDigit(const uint32_t cp) { return cp >= 0x0E50 && cp <= 0x0E59; }
+constexpr bool isThaiLeadingVowel(const uint32_t cp) { return cp >= 0x0E40 && cp <= 0x0E44; }
+constexpr bool thaiBoundaryAllowed(const uint32_t prev, const uint32_t cur) {
+  if (!isThai(prev) && !isThai(cur)) return true;
+  if (isThaiLeadingVowel(prev) || cur == 0x0E30 || cur == 0x0E32 || cur == 0x0E33 ||
+      cur == 0x0E45 || cur == 0x0E46 || cur == 0x0E2F) return false;
+  if (isThaiDigit(prev) && isThaiDigit(cur)) return false;
+  if (isThai(cur) && isDependentSign(cur)) return false;
+  if (prev == ZWJ || cur == ZWJ || cur == ZWNJ) return false;
+  return true;
+}
+
 // False when a line break between `prev` and `cur` would split an Indic
 // syllable: before a dependent sign, after a virama or dot reph, or at a
 // joiner inside Indic text (after a letter it steers, or before the consonant
@@ -221,7 +237,7 @@ constexpr bool isDependentSign(const uint32_t cp) {
 // Each half of a split syllable would shape on its own. Joiners in other
 // text, such as Persian ZWNJ or emoji ZWJ sequences, never block a break.
 constexpr bool syllableBreakAllowed(const uint32_t prev, const uint32_t cur) {
-  if (isDependentSign(cur) || isVirama(prev) || prev == MALAYALAM_DOT_REPH) return false;
+  if (!thaiBoundaryAllowed(prev, cur) || isDependentSign(cur) || isVirama(prev) || prev == MALAYALAM_DOT_REPH) return false;
   if ((cur == ZWNJ || cur == ZWJ) && scriptOf(prev) != nullptr) return false;
   return !(prev == ZWJ && scriptOf(cur) != nullptr);
 }

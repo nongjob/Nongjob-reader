@@ -3,8 +3,12 @@
 #include <cstdint>
 #include <initializer_list>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "CjkBreaks.h"
 #include "IndicReorder.h"
+#include "hyphenation/Hyphenator.h"
 #include "IndicScripts.h"
 #include "TextScan.h"
 #include "Utf8.h"
@@ -113,7 +117,9 @@ TEST(BengaliLineBreaks, NeverSplitASyllable) {
 TEST(IndicScripts, MapsEachBlockToItsScript) {
   EXPECT_EQ(indic::scriptOf('a'), nullptr);
   EXPECT_EQ(indic::scriptOf(0x08FF), nullptr);
-  EXPECT_EQ(indic::scriptOf(0x0E01), nullptr);  // Thai
+  ASSERT_NE(indic::scriptOf(0x0E01), nullptr);
+  EXPECT_STREQ(indic::scriptOf(0x0E01)->name, "Thai");
+  EXPECT_EQ(indic::scriptOf(0x0E80), nullptr);  // Lao is not Thai
   for (const indic::ScriptInfo& script : indic::SCRIPTS) {
     EXPECT_EQ(indic::scriptOf(script.first), &script) << script.name;
     EXPECT_EQ(indic::scriptOf(script.last()), &script) << script.name;
@@ -136,7 +142,9 @@ TEST(IndicScripts, ByteScanFindsExactlyTheIndicBlocks) {
   EXPECT_FALSE(indic::containsIndic(nullptr));
   EXPECT_FALSE(indic::containsIndic("hello"));
   EXPECT_FALSE(indic::containsIndic(cps({0x08FF}).c_str()));
-  EXPECT_FALSE(indic::containsIndic(cps({0x0E01}).c_str()));  // Thai
+  EXPECT_TRUE(indic::containsIndic(cps({0x0E01}).c_str()));  // Thai
+  EXPECT_TRUE(indic::containsIndic(cps({0x0E7F}).c_str()));
+  EXPECT_FALSE(indic::containsIndic(cps({0x0E80}).c_str()));
   EXPECT_FALSE(indic::containsIndic(cps({0x4E00}).c_str()));
   EXPECT_TRUE(indic::containsIndic(cps({0x0900}).c_str()));
   EXPECT_TRUE(indic::containsIndic(("a " + cps({0x0B95})).c_str()));
@@ -260,4 +268,47 @@ TEST(TextScan, ClassifiesOrdinaryAndMixedText) {
     EXPECT_TRUE(utf8ScanText(cps({cp}).c_str()).tokenPlanes);
   }
   EXPECT_FALSE(utf8ScanText(cps({0x1F600, 0xEFFFF}).c_str()).tokenPlanes);
+}
+
+TEST(ThaiReading, PreservesLogicalOrderAndDetectsMixedText) {
+  for (const char* text : {"เก้า", "น้ำ", "กิ้งก่า", "ผู้ใช้", "Thai ภาษาไทย 123", "๑๒๓"}) {
+    EXPECT_EQ(reorder(text), text);
+    EXPECT_TRUE(utf8ScanText(text).complexScript);
+  }
+}
+
+TEST(ThaiReading, SharedBoundariesProtectSpacingVowelsMarksAndDigits) {
+  for (const auto& pair : {std::pair<uint32_t, uint32_t>{0x0E40, 0x0E01},
+                          {0x0E01, 0x0E34}, {0x0E34, 0x0E49}, {0x0E49, 0x0E33},
+                          {0x0E01, 0x0E32}, {0x0E01, 0x0E30}, {0x0E01, 0x0E46},
+                          {0x0E51, 0x0E52}, {0x0E01, indic::ZWJ}, {indic::ZWJ, 0x0E01}}) {
+    EXPECT_FALSE(indic::syllableBreakAllowed(pair.first, pair.second));
+    EXPECT_FALSE(CjkBreaks::boundaryAllowsBreak(pair.first, pair.second));
+  }
+  EXPECT_TRUE(CjkBreaks::boundaryAllowsBreak(0x0E32, 0x0E01));
+  EXPECT_TRUE(CjkBreaks::boundaryAllowsBreak('A', 0x0E01));
+  EXPECT_TRUE(CjkBreaks::boundaryAllowsBreak(0x0E01, 'A'));
+}
+
+TEST(ThaiReading, NormalBreakOffsetsKeepClustersIntact) {
+  const std::string text = "เก้าน้ำ";
+  const auto offsets = CjkBreaks::characterBreakByteOffsets(text);
+  EXPECT_EQ(offsets, (std::vector<size_t>{std::string("เก้า").size()}));
+  EXPECT_TRUE(CjkBreaks::characterBreakByteOffsets("๑๒๓").empty());
+}
+
+TEST(ThaiReading, EmergencyBreaksDoNotInsertHyphensOrSplitClusters) {
+  Hyphenator::setPreferredLanguage("th");
+  const std::string text = "เก้าน้ำกิ้งก่า";
+  const auto breaks = Hyphenator::breakOffsets(text, true);
+  ASSERT_FALSE(breaks.empty());
+  const auto* start = reinterpret_cast<const unsigned char*>(text.c_str());
+  for (const auto& b : breaks) {
+    EXPECT_FALSE(b.requiresInsertedHyphen);
+    const auto* ptr = start;
+    uint32_t prev = 0;
+    while (ptr < start + b.byteOffset) prev = utf8NextCodepoint(&ptr);
+    ASSERT_EQ(ptr, start + b.byteOffset);
+    EXPECT_TRUE(indic::thaiBoundaryAllowed(prev, utf8NextCodepoint(&ptr)));
+  }
 }

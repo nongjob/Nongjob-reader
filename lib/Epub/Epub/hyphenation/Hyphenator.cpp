@@ -117,6 +117,7 @@ void appendSegmentPatternBreaks(const std::vector<CodepointInfo>& cps, const Lan
       for (const size_t idx : segIndexes) {
         assert(idx > 0 && idx < segment.size());
         if (idx == 0 || idx >= segment.size()) continue;
+        if (!indic::thaiBoundaryAllowed(segment[idx - 1].value, segment[idx].value)) continue;
         const size_t cpIdx = segStart + idx;
         if (cpIdx < cps.size()) {
           outBreaks.push_back({cps[cpIdx].byteOffset, true});
@@ -262,6 +263,7 @@ std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string& w
   std::vector<Hyphenator::BreakInfo> breaks;
   breaks.reserve(indexes.size());
   for (const size_t idx : indexes) {
+    if (idx == 0 || idx >= cps.size() || !indic::thaiBoundaryAllowed(cps[idx - 1].value, cps[idx].value)) continue;
     // CJK characters can break without inserting a visible hyphen.
     // Check the codepoint at the break position: if it's a CJK character,
     // no hyphen is needed since CJK scripts don't use hyphenation.

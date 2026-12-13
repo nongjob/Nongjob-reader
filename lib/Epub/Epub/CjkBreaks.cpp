@@ -1,6 +1,7 @@
 #include "CjkBreaks.h"
 
 #include <Utf8.h>
+#include <IndicScripts.h>
 
 #include "TokenBoundary.h"
 
@@ -89,6 +90,7 @@ bool isNoBreakAfterCjkPunctuation(const uint32_t cp) {
 }
 
 bool boundaryAllowsBreak(const uint32_t leftCp, const uint32_t rightCp) {
+  if (!indic::thaiBoundaryAllowed(leftCp, rightCp)) return false;
   if (TokenBoundary::allowsBreakAfterExplicitHyphen(leftCp)) {
     return !isNoBreakBeforeCjkPunctuation(rightCp);
   }

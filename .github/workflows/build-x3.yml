@@ -9,6 +9,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  reader-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Configure host regression tests
+        run: cmake -S test -B build-reader-tests -DCMAKE_BUILD_TYPE=Release
+      - name: Build focused reader tests
+        run: cmake --build build-reader-tests --target IndicTextTest KoreanLineBreakingTest HyphenationEvaluationTest -j2
+      - name: Run focused reader tests
+        run: |
+          ./build-reader-tests/indic_text/IndicTextTest
+          ./build-reader-tests/korean_line_breaking/KoreanLineBreakingTest
+          ./build-reader-tests/hyphenation_eval/HyphenationEvaluationTest
+
   build:
     runs-on: ubuntu-latest
     steps:
