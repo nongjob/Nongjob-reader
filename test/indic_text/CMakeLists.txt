@@ -11,6 +11,7 @@ add_executable(IndicTextTest
 
 target_include_directories(IndicTextTest PRIVATE
   ${REPO_ROOT}/lib/Utf8
+  ${REPO_ROOT}/lib/Epub
   ${REPO_ROOT}/lib/Epub/Epub
 )
 
