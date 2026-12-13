@@ -10,6 +10,16 @@ These notices do not grant permission to use those names for modified fonts.
 Source revisions and font URLs are in lib/EpdFont/scripts/sd-fonts.yaml.
 
 ========================================================================
+Sarabun (Thai UI bitmap glyphs and SD font)
+Source: https://raw.githubusercontent.com/google/fonts/7d82a06388d70ec34312df7e7cede76ba8bbf7b5/ofl/sarabun/OFL.txt
+========================================================================
+
+Copyright 2018 The Sarabun Project Authors (https://github.com/cadsondemak/Sarabun)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+Full terms: see the shared OFL 1.1 section at the end of this file.
+
+========================================================================
 Libron
 Source: https://raw.githubusercontent.com/nicoverbruggen/libron/main/LICENSE
 ========================================================================

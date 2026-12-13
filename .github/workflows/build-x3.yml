@@ -6,7 +6,8 @@ on:
 
 concurrency:
   group: build-x3-${{ github.ref }}
-  cancel-in-progress: true
+  # Let the running measurement finish before starting the latest commit.
+  cancel-in-progress: false
 
 jobs:
   reader-regression:
@@ -52,6 +53,12 @@ jobs:
             "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
             "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
             "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Generate and verify built-in Thai UI fonts
+        run: |
+          uv pip install --system "fonttools>=4.62.1" "freetype-py>=2.5.1"
+          python3 lib/EpdFont/scripts/build-thai-ui.py
+          python3 lib/EpdFont/scripts/build-thai-ui.py --verify-only
 
       - name: Pin pioarduino core inside the platform penv
         run: |

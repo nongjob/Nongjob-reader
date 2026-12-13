@@ -331,3 +331,22 @@ glyphs. Keep English selected for recovery if Thai is unreadable.
 Reboot after copying the font files. The reader font selection and
 Bible/EPUB rendering are unchanged. Test actual menus, small labels,
 bold headers, mixed-language titles and stacked Thai marks on hardware.
+
+### Built-in Thai UI firmware build
+
+The X3 CI workflow now regenerates the five UI faces with a pinned Sarabun
+Thai glyph subset alongside the existing Latin, Hebrew and Arabic fonts.
+The generated font faces are included in the binary; no SD Thai font is
+required for basic Thai menu glyph coverage in this build. A Thai-capable
+SD font is still recommended for full OpenType shaping and book reading.
+For local builds install the existing font script requirements, then run
+```sh
+python3 lib/EpdFont/scripts/build-thai-ui.py
+python3 lib/EpdFont/scripts/build-thai-ui.py --verify-only
+pio run -e gh_release -j1
+```
+The generation script downloads pinned OFL source fonts into a local cache.
+It does not change reader fonts or require Wi-Fi at runtime. Existing
+explicit UI font preferences are preserved. Validate appearance on X3,
+especially stacked Thai marks and 8 pt text; codepoint coverage is not proof
+of correct visual positioning.

@@ -23,3 +23,12 @@ Built-in Ubuntu UI faces and SD reader fonts have separate coverage.
 Automatic Thai UI selection for Default and SD-ready font packaging are
 added; CI and physical Thai menu verification pending. Keep this issue
 open until actual X3 menus are readable. Missing SD fonts still require installation.
+
+### Built-in Thai UI — acceptance pending
+Generate the five regular/bold UI bitmap faces with pinned Sarabun Thai glyphs
+before the CI firmware build. Verify all Thai menu codepoints at generation.
+This is basic bitmap coverage, not full OpenType GPOS; existing SD shaping
+remains preferable. Confirm Flash <=85%, Thai menus, mixed Bible references,
+Buddhist date, stacked marks and no-SD-font boot on a physical X3 before
+marking this issue resolved. Local builds must run the generator first.
+CI concurrency now preserves the running measurement when another commit arrives.
