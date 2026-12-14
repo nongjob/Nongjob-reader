@@ -6,9 +6,10 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "activities/home/CompanionMenuUi.h"
+#include "activities/home/PersonalContent.h"
 
 namespace {
-constexpr int count=17;
+constexpr int count=19;
 using Style=calmDashboard::CarouselStyle;
 struct Pack { const char* name; const char* description; uint8_t system; calmDashboard::MenuTheme menu; int widget; bool dark; int style=-1; };
 constexpr Pack packs[]={
@@ -52,7 +53,9 @@ void CalmDashboardActivity::change(){
   if(selected_==12){preview_=true;requestUpdate();return;}
   auto candidate=prefs_;
   if(selected_==0){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;requestUpdate();return;}
-  if(selected_==16)candidate.carousel=!candidate.carousel;
+  if(selected_==17){candidate.contentPack=static_cast<personal::Pack>((static_cast<unsigned>(candidate.contentPack)+1)%static_cast<unsigned>(personal::Pack::Count));}
+  else if(selected_==18)candidate.games=!candidate.games;
+  else if(selected_==16)candidate.carousel=!candidate.carousel;
   else if(selected_==15){preset_=(preset_+1)%4;candidate.mask=calmDashboard::presets[preset_];}
   else if(selected_<=8)candidate.toggle(uint16_t(1u<<(selected_-1)));
   else if(selected_==9)candidate.dark=!candidate.dark;
@@ -114,12 +117,14 @@ void CalmDashboardActivity::render(RenderLock&&){
     const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();return;
   }
-  const char* labels[]={I18N.getLanguage()==Language::TH?"ชุดธีมสำเร็จรูป":"Theme packs",tr(STR_CLOCK),tr(STR_CALM_DATE),tr(STR_BATTERY),tr(STR_POCKET_WEATHER),tr(STR_DAILY_VERSE),tr(STR_READING_GOAL),tr(STR_POCKET_CALENDAR),tr(STR_BIBLE_PLAN_TRACKER),tr(STR_DARK),tr(STR_CALM_ERA),tr(STR_CALM_HOME),tr(STR_PREVIEW),tr(STR_CALM_COVER),tr(STR_CALM_MENU_THEME),tr(STR_CALM_PRESET),I18N.getLanguage()==Language::TH?"หน้าหลัก Carousel":"Carousel home"};
+  const char* labels[]={I18N.getLanguage()==Language::TH?"ชุดธีมสำเร็จรูป":"Theme packs",tr(STR_CLOCK),tr(STR_CALM_DATE),tr(STR_BATTERY),tr(STR_POCKET_WEATHER),tr(STR_DAILY_VERSE),tr(STR_READING_GOAL),tr(STR_POCKET_CALENDAR),tr(STR_BIBLE_PLAN_TRACKER),tr(STR_DARK),tr(STR_CALM_ERA),tr(STR_CALM_HOME),tr(STR_PREVIEW),tr(STR_CALM_COVER),tr(STR_CALM_MENU_THEME),tr(STR_CALM_PRESET),I18N.getLanguage()==Language::TH?"หน้าหลัก Carousel":"Carousel home",I18N.getLanguage()==Language::TH?"ชุดเนื้อหารายวัน":"Daily content pack",I18N.getLanguage()==Language::TH?"แสดงหน้าเกม":"Show games page"};
   const int rows=std::max(1,(bottom-top)/rh),first=std::max(0,std::min(selected_-rows/2,count-rows));
   auto yes=[](bool v){return v?tr(STR_ENABLED):tr(STR_DISABLED);};
   for(int i=first;i<count&&i<first+rows;++i){
     std::string text=labels[i];
-    if(i==16){text+=": ";text+=yes(prefs_.carousel);}
+    if(i==17){text+=": ";text+=personal::packName(prefs_.contentPack);}
+    else if(i==18){text+=": ";text+=yes(prefs_.games);}
+    else if(i==16){text+=": ";text+=yes(prefs_.carousel);}
     else if(i==15){text+=": ";text+=prefs_.mask==calmDashboard::presets[preset_]?presetName(preset_):tr(STR_CALM_CUSTOM);}
     else if(i>=1&&i<=8){text+=": ";text+=yes(prefs_.has(1u<<(i-1)));}
     else if(i>=9&&i<=11){text+=": ";text+=i==9?yes(prefs_.dark):i==10?(prefs_.buddhist?"BE":"CE"):yes(prefs_.home);}

@@ -35,7 +35,8 @@ class HomeActivity final : public Activity {
   pocketCarousel::State carouselState_;
   DailyVerseSource carouselVerse_;
   int calendarOffset_=0;
-  bool calendarBE_=false;
+  bool calendarBE_=false,dualEra_=true;
+  personal::Pack contentPack_=personal::Pack::Bible;
   std::string weatherNotice_;
   void updateCarouselWeather();
   void loopCarousel();

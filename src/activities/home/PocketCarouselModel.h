@@ -8,10 +8,18 @@ struct State {
   std::array<int,Count> selected{};
   bool quick=false,chooser=false;
   int quickSelected=0,chooseSelected=0;
+  bool personal=false,daily=true,games=true;
+  int pageCount()const{return personal?3+int(daily)+int(games):Count;}
+  int pageAt(int i)const{
+    if(!personal)return wrap(i,Count);
+    if(i<=0)return Books;if(i==1)return Calendar;
+    int n=2;if(daily){if(i==n)return Bible;++n;}if(games&&i==n)return Games;return Tools;
+  }
+  int pageIndex()const{for(int i=0;i<pageCount();++i)if(pageAt(i)==page)return i;return 0;}
   static constexpr int wrap(int n,int count){return count>0?(n%count+count)%count:0;}
-  void stepPage(int direction){page=wrap(page+direction,Count);}
-  void openChooser(){quick=false;chooser=true;chooseSelected=page;}
-  void choosePage(){page=wrap(chooseSelected,Count);chooser=false;}
+  void stepPage(int direction){page=pageAt(wrap(pageIndex()+direction,pageCount()));}
+  void openChooser(){quick=false;chooser=true;chooseSelected=pageIndex();}
+  void choosePage(){page=pageAt(wrap(chooseSelected,pageCount()));chooser=false;}
   void openQuick(){chooser=false;quick=true;quickSelected=0;}
   void stepRow(int direction,int count){
     int& row=chooser?chooseSelected:quick?quickSelected:selected[page];

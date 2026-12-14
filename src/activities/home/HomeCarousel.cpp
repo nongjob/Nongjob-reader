@@ -1,6 +1,7 @@
 #include "HomeActivity.h"
 #include "PocketCompanionActivity.h"
 #include "PocketModels.h"
+#include "PersonalContentActivity.h"
 #include "CompanionMenuUi.h"
 #include "BibleNavigationActivity.h"
 #include "BibleSearchActivity.h"
@@ -31,7 +32,7 @@ namespace {
 using namespace pocketCarousel;
 const char* local(const char* th,const char* en){return I18N.getLanguage()==Language::TH?th:en;}
 const char* title(int p){
-  const char* names[]={local("หนังสือของฉัน","My books"),tr(STR_BIBLE_HOME),tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_GAMES),local("เครื่องมือ","Tools")};
+  const char* names[]={local("หนังสือของฉัน","My books"),local("เนื้อหาประจำวัน","Daily"),local("วันนี้","Today"),tr(STR_POCKET_WEATHER),tr(STR_POCKET_GAMES),local("เครื่องมือ","Tools")};
   return names[p];
 }
 bool dateNow(tm& t){
@@ -42,12 +43,12 @@ bool dateNow(tm& t){
 }
 int HomeActivity::carouselCount()const{
   using namespace pocketCarousel;
-  if(carouselState_.chooser)return Count;
+  if(carouselState_.chooser)return carouselState_.pageCount();
   if(carouselState_.quick)return 6;
   switch(carouselState_.page){
     case Books:return hasContinueReading?4:3;
-    case Bible:return 7;
-    case Calendar:return 4;
+    case Bible:return contentPack_==personal::Pack::Bible?7:2;
+    case Calendar:return 5;
     case Weather:return 3;
     case Games:return 3;
     case Tools:return 7+(hasPlugins?1:0)+(hasOpdsServers?1:0);
@@ -56,15 +57,15 @@ int HomeActivity::carouselCount()const{
 }
 const char* HomeActivity::carouselLabel(int row)const{
   using namespace pocketCarousel;
-  if(carouselState_.chooser)return title(row);
+  if(carouselState_.chooser)return title(carouselState_.pageAt(row));
   if(carouselState_.quick){
     const char* labels[]={local("โหมดกลางคืน","Night mode"),local("รีเฟรชจอ","Refresh display"),tr(STR_CAT_READER),tr(STR_FILE_TRANSFER),tr(STR_CALM_SETTINGS),tr(STR_SETTINGS_TITLE)};
     return labels[row];
   }
   switch(carouselState_.page){
     case Books:{const char* l[]={tr(STR_CONTINUE_READING),tr(STR_LIBRARY),local("รายการโปรด","Favorites"),tr(STR_BROWSE_FILES)};return l[row+(hasContinueReading?0:1)];}
-    case Bible:{const char* l[]={local("อ่านพระคัมภีร์ต่อ","Continue scripture"),tr(STR_BIBLE_OLD),tr(STR_BIBLE_NEW),tr(STR_DAILY_VERSE),tr(STR_BIBLE_SEARCH),tr(STR_BIBLE_SAVED),tr(STR_BIBLE_PLAN_TRACKER)};return l[row];}
-    case Calendar:{const char* l[]={local("เดือนก่อนหน้า","Previous month"),local("เดือนถัดไป","Next month"),local("วันนี้","Today"),"BE / CE"};return l[row];}
+    case Bible:{if(contentPack_!=personal::Pack::Bible)return row==0?local("เนื้อหาวันนี้","Daily reading"):local("เปิดคลังเนื้อหา","Browse content");const char* l[]={local("อ่านพระคัมภีร์ต่อ","Continue scripture"),tr(STR_BIBLE_OLD),tr(STR_BIBLE_NEW),tr(STR_DAILY_VERSE),tr(STR_BIBLE_SEARCH),tr(STR_BIBLE_SAVED),tr(STR_BIBLE_PLAN_TRACKER)};return l[row];}
+    case Calendar:{const char* l[]={local("ปฏิทินรายเดือน","Monthly calendar"),local("พยากรณ์ 7 วัน","7-day forecast"),local("อัปเดตพยากรณ์","Update forecast"),tr(STR_POCKET_LOCATION),local("รูปแบบปี","Calendar era")};return l[row];}
     case Weather:{const char* l[]={local("พยากรณ์เต็ม","Full forecast"),tr(STR_POCKET_LOCATION),local("อัปเดตพยากรณ์","Update forecast")};return l[row];}
     case Games:{const char* l[]={"Sudoku","Blackjack","Tic Tac Toe"};return l[row];}
     case Tools:{const char* l[]={tr(STR_DICT_TRANSLATE),tr(STR_POCKET_STATS),tr(STR_FILE_TRANSFER),local("ตั้งค่าด่วน","Quick settings"),tr(STR_CALM_SETTINGS),tr(STR_SETTINGS_TITLE),tr(STR_CAT_READER)};if(row<7)return l[row];return row==7&&hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER);}
@@ -118,18 +119,19 @@ void HomeActivity::activateCarousel(int row){
       else onFileBrowserOpen();
       return;
     case Bible:
+      if(contentPack_!=personal::Pack::Bible){if(auto a=makeUniqueNoThrow<PersonalContentActivity>(renderer,mappedInput,contentPack_,row==0))startActivityForResult(std::move(a),nullptr);return;}
       if(row<=2){if(auto a=makeUniqueNoThrow<BibleNavigationActivity>(renderer,mappedInput,row==0?0:row,row==0))startActivityForResult(std::move(a),nullptr);}
       else if(row==3)activityManager.goToDailyVerse();
       else if(row==4||row==5){if(auto a=makeUniqueNoThrow<BibleSearchActivity>(renderer,mappedInput,row==5))startActivityForResult(std::move(a),nullptr);}
       else onDailyVerseOpen(); // full legacy Bible menu retains all plans, journal and tracker
       return;
-    case Calendar:{
-      tm today{};if(!dateNow(today))return;
-      if(row==3)calendarBE_=!calendarBE_;
-      else if(row==2)calendarOffset_=0;
-      else{const int now=(today.tm_year+1900)*12+today.tm_mon;calendarOffset_=shiftMonth(now+calendarOffset_,row==0?-1:1)-now;}
-      requestUpdate();return;
-    }
+    case Calendar:
+      if(row==0)pocket(1);
+      else if(row==1)pocket(2);
+      else if(row==2)updateCarouselWeather();
+      else if(row==3)pocket(8);
+      else{RenderLock lock;auto prefs=smartSleep::loadPreferences();if(dualEra_){prefs.dualEra=false;prefs.buddhist=false;}else if(!calendarBE_)prefs.buddhist=true;else prefs.dualEra=true;if(smartSleep::savePreferences(prefs)){dualEra_=prefs.dualEra;calendarBE_=prefs.buddhist;}requestUpdate();}
+      return;
     case Weather:if(row==0)pocket(2);else if(row==1)pocket(8);else updateCarouselWeather();return;
     case Games:pocket(row==0?7:row==1?6:5);return;
     case Tools:
@@ -170,7 +172,7 @@ void HomeActivity::loopCarousel(){
   }else if(mappedInput.wasReleased(B::Up)||mappedInput.wasReleased(B::Down)){
     carouselState_.stepRow(mappedInput.wasReleased(B::Up)?-1:1,carouselCount());
   }else return;
-  if(carouselState_.page==Bible&&!verseReady_){carouselVerse_.loadDaily();verseReady_=true;}
+  if(carouselState_.page==Bible&&contentPack_==personal::Pack::Bible&&!verseReady_){carouselVerse_.loadDaily();verseReady_=true;}
   requestUpdate();
 }
 void HomeActivity::renderCarousel(){
@@ -192,7 +194,7 @@ void HomeActivity::renderCarousel(){
   const bool editorial=carouselStyle_==Style::Editorial;
   const bool cards=soft||pixel||(!quick&&p==Games);
   const bool coverFocus=editorial||homeWidgets_.theme==calmDashboard::MenuTheme::CoverFocus;
-  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),chooser?local("เลือกหน้า","Jump to page"):quick?local("ตั้งค่าด่วน","Quick settings"):title(p),nullptr,false);
+  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),chooser?local("เลือกหน้า","Jump to page"):quick?local("ตั้งค่าด่วน","Quick settings"):p==Bible?personal::packName(contentPack_):title(p),nullptr,false);
   auto centered=[&](const char* s,int font=UI_10_FONT_ID){
     const int h=renderer.getLineHeight(font);
     if(y+h<=bottom)UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,h},font,s,1);
@@ -231,6 +233,13 @@ void HomeActivity::renderCarousel(){
       centered(local("เลือกจากคลังหนังสือหรือ SD Card","Browse your library or SD card"));
       y+=10;
     }
+  }else if(!quick&&p==Bible&&contentPack_!=personal::Pack::Bible){
+    if(bottom-y>2*minRow+3*lh){
+      centered(personal::packName(contentPack_),UI_12_FONT_ID);
+      companionMenu::icon(renderer,contentPack_==personal::Pack::Tarot?Icon::Cards:Icon::Book,x+(width-32)/2,y+5);y+=48;
+      const auto path=std::string("/content/")+personal::packFolder(contentPack_)+"/index.txt";
+      centered(Storage.exists(path.c_str())?local("อ่านแบบออฟไลน์","Offline content"):local("ติดตั้งชุดข้อมูลบน SD Card","Install content on SD Card"));
+    }
   }else if(!quick&&p==Bible){
     if(!verseReady_){carouselVerse_.loadDaily();verseReady_=true;}
     const int available=bottom-y-std::min(count,5)*minRow-2*(small+5);
@@ -242,36 +251,25 @@ void HomeActivity::renderCarousel(){
       if(bottom-y>5*minRow+12){renderer.drawLine(x+width/3,y,x+2*width/3,y,true);y+=12;}
     }
   }else if(!quick&&p==Calendar){
-    tm today{};
+    tm today{};char buf[112];
     if(dateNow(today)){
-      const int serial=shiftMonth((today.tm_year+1900)*12+today.tm_mon,calendarOffset_),year=serial/12,month=serial%12+1;
-      char buf[96];
-      const char* enMonths[]={"January","February","March","April","May","June","July","August","September","October","November","December"};
-      const char* thMonths[]={"มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"};
-      const char* daysLong[]={"Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"};
-      const char* daysThai[]={"วันอาทิตย์","วันจันทร์","วันอังคาร","วันพุธ","วันพฤหัสบดี","วันศุกร์","วันเสาร์"};
-      if(bottom-y-count*minRow>=6*(small+4)+3*lh+36){
-        snprintf(buf,sizeof(buf),"%02d",today.tm_mday);smartSleep::renderLargeClock(renderer,buf,x,y,width,52);y+=56;
-        centered(I18N.getLanguage()==Language::TH?daysThai[today.tm_wday]:daysLong[today.tm_wday]);
-      }
-      snprintf(buf,sizeof(buf),"%s %d",I18N.getLanguage()==Language::TH?thMonths[month-1]:enMonths[month-1],year+(calendarBE_?543:0));
-      centered(buf,UI_12_FONT_ID);
-      const int cell=std::min(width/7,std::max(0,(bottom-y-count*minRow-small-12)/6));
-      if(cell>=small+2){
-        const int cx=x+(width-cell*7)/2;
-        const char* days[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
-        const char* thDays[]={"อา","จ","อ","พ","พฤ","ศ","ส"};
-        for(int i=0;i<7;++i)UITheme::drawCenteredWrappedText(renderer,Rect{cx+i*cell,y,cell,small},UI_10_FONT_ID,I18N.getLanguage()==Language::TH?thDays[i]:days[i],1);
-        y+=small+6;renderer.drawLine(cx,y,cx+cell*7,y,true);y+=4;
-        for(int d=1;d<=pocket::daysInMonth(year,month);++d){
-          const int i=pocket::weekday(year,month,1)+d-1,xx=cx+i%7*cell,yy=y+i/7*cell;
-          const bool active=year==today.tm_year+1900&&month==today.tm_mon+1&&d==today.tm_mday;
-          if(active)renderer.fillRect(xx+2,yy+2,cell-4,cell-4,true);
-          snprintf(buf,sizeof(buf),"%d",d);
-          renderer.drawText(UI_10_FONT_ID,xx+(cell-renderer.getTextWidth(UI_10_FONT_ID,buf))/2,yy+(cell-small)/2,buf,!active);
-        }y+=6*cell+6;
-      }
+      const bool th=I18N.getLanguage()==Language::TH;
+      const char* days[]={"Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"};
+      const char* thai[]={"วันอาทิตย์","วันจันทร์","วันอังคาร","วันพุธ","วันพฤหัสบดี","วันศุกร์","วันเสาร์"};
+      if(bottom-y-count*minRow>3*lh+60){snprintf(buf,sizeof(buf),"%02d",today.tm_mday);smartSleep::renderLargeClock(renderer,buf,x,y,width,52);y+=56;}
+      centered(th?thai[today.tm_wday]:days[today.tm_wday],UI_12_FONT_ID);
+      if(dualEra_)snprintf(buf,sizeof(buf),"%02d/%02d/%d | %d BE",today.tm_mday,today.tm_mon+1,today.tm_year+1900,today.tm_year+2443);
+      else snprintf(buf,sizeof(buf),"%02d/%02d/%d %s",today.tm_mday,today.tm_mon+1,today.tm_year+1900+(calendarBE_?543:0),calendarBE_?"BE":"CE");
+      centered(buf);
+      personal::Lunar lunar;
+      if(personal::loadLunar(today.tm_year+1900,today.tm_mon+1,today.tm_mday,lunar)){
+        if(th)snprintf(buf,sizeof(buf),"%s %d ค่ำ เดือน %d%s",lunar.waxing?"ขึ้น":"แรม",lunar.day,lunar.month,lunar.holy?" | วันพระ":"");
+        else snprintf(buf,sizeof(buf),"%s %d, lunar month %d%s",lunar.waxing?"Waxing":"Waning",lunar.day,lunar.month,lunar.holy?" | Uposatha":"");
+        centered(buf);
+      }else centered(local("ยังไม่มีข้อมูลจันทรคติไทย","Thai lunar data not installed"));
     }else centered(tr(STR_POCKET_SET_CLOCK));
+    if(bottom-y>count*minRow+small+10){renderer.drawLine(x,y,x+width,y,true);y+=8;centered(smartSleep::cachedWeatherSummary().c_str(),UI_12_FONT_ID);}
+    if(!weatherNotice_.empty()&&bottom-y>count*minRow+small+5)centered(weatherNotice_.c_str());
   }else if(!quick&&p==Weather){
     const int end=bottom-count*minRow-8-(weatherNotice_.empty()?0:small+5);
     if(end>y+small*3){smartSleep::renderForecast(renderer,y,end);y=end+5;}
@@ -305,7 +303,7 @@ void HomeActivity::renderCarousel(){
     const bool drawGlyph=glyph&&!solid;
     const int ix=x+12,iy=y+(rh-32)/2;
     if(drawGlyph){
-      if(chooser)pageIcon(i,ix,iy);
+      if(chooser)pageIcon(carouselState_.pageAt(i),ix,iy);
       else if(quick){
         if(i==3)renderer.drawIcon(TransferIcon,ix,iy,32);
         else if(i>=2)renderer.drawIcon(Settings2Icon,ix,iy,32);
@@ -327,7 +325,7 @@ void HomeActivity::renderCarousel(){
     const int tx=x+(drawGlyph?55:14);
     std::string text=carouselLabel(i);
     if(carouselState_.quick&&i==0)text+=SETTINGS.screenInverted?"  ON":"  OFF";
-    if(!quick&&p==Calendar&&i==3)text=calendarBE_?"BE / พ.ศ.":"CE / ค.ศ.";
+    if(!quick&&p==Calendar&&i==4)text=dualEra_?"BE + CE":calendarBE_?"BE":"CE";
     const auto label=renderer.truncatedText(UI_12_FONT_ID,text.c_str(),x+width-24-tx);
     renderer.drawText(UI_12_FONT_ID,tx,y+(rh-lh)/2,label.c_str(),!solid,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
     if(active&&!solid&&rh>14)renderer.fillRect(x+3,y+7,pixel?5:3,rh-14,true);
@@ -336,17 +334,17 @@ void HomeActivity::renderCarousel(){
   }
   // Localized page strip + current position. Keep control hints separate
   // from the hardware front-button labels (which are remappable).
-  const char* tabs[]={local("หนังสือ","BOOKS"),local("ไบเบิล","BIBLE"),local("วันที่","DATE"),local("อากาศ","SKY"),local("เกม","PLAY"),local("อื่นๆ","MORE")};
+  const char* tabs[]={local("หนังสือ","BOOKS"),local("รายวัน","DAILY"),local("วันนี้","TODAY"),local("อากาศ","SKY"),local("เกม","PLAY"),local("อื่นๆ","MORE")};
   const auto tip=chooser?local("ขึ้นลง เลือกหน้า | OK เปิด","Up/down: page | OK: open"):quick?local("ขึ้นลง เลือก | OK เปิด","Up/down: select | OK: open"):local("ซ้ายขวา เปลี่ยนหน้า | ขึ้นลง เลือก","Left/right: pages | Up/down: select");
   UITheme::drawCenteredWrappedText(renderer,Rect{x,footer-2*small-12,width,small+2},UI_10_FONT_ID,tip,1);
-  char pos[64];snprintf(pos,sizeof(pos),"%d / %d",p+1,Count);
+  char pos[64];snprintf(pos,sizeof(pos),"%d / %d",carouselState_.pageIndex()+1,carouselState_.pageCount());
   UITheme::drawCenteredWrappedText(renderer,Rect{x,footer-small-7,width,small+2},UI_10_FONT_ID,pos,1);
   renderer.drawLine(x,footer-4,x+width,footer-4,true);
-  for(int i=0;i<Count;++i){
-    const int tabW=width/Count,xx=x+i*tabW;
-    const bool active=i==p;
+  for(int i=0;i<carouselState_.pageCount();++i){
+    const int tabW=width/carouselState_.pageCount(),xx=x+i*tabW;
+    const int pg=carouselState_.pageAt(i);const bool active=pg==p;
     if(active){if(inkStyle||editorial)renderer.fillRect(xx+3,footer+small,tabW-6,2,true);else renderer.fillRect(xx+1,footer-1,tabW-2,small+2,true);}
-    const auto label=renderer.truncatedText(UI_10_FONT_ID,tabs[i],tabW-4);
+    const auto label=renderer.truncatedText(UI_10_FONT_ID,tabs[pg],tabW-4);
     UITheme::drawCenteredWrappedText(renderer,Rect{xx+1,footer-1,tabW-2,small+2},UI_10_FONT_ID,label.c_str(),1,!active||inkStyle||editorial);
   }
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));

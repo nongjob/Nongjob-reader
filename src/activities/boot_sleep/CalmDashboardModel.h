@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <algorithm>
+#include "activities/home/PersonalModel.h"
 
 namespace calmDashboard {
 enum Widget : uint16_t { Clock=1, Date=2, Battery=4, Weather=8, Verse=16, Reading=32, Calendar=64, Plan=128, Cover=256 };
@@ -23,9 +24,13 @@ struct Preferences {
   bool dark=false, buddhist=false, home=true;
   MenuTheme menuTheme=MenuTheme::System;
   bool carousel=true;
+  personal::Pack contentPack=personal::Pack::Bible;
+  personal::SleepStyle sleepStyle=personal::SleepStyle::Dashboard;
+  personal::VerseStyle verseStyle=personal::VerseStyle::Devotion;
+  bool games=true,dualEra=true;
   CarouselStyle carouselStyle=CarouselStyle::Soft;
   bool has(uint16_t flag)const{return (mask&flag)!=0;}
-  bool valid()const{return mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=3&&static_cast<unsigned>(carouselStyle)<=5;}
+  bool valid()const{return mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=3&&static_cast<unsigned>(carouselStyle)<=5&&personal::validPack(static_cast<unsigned>(contentPack))&&personal::validSleep(static_cast<unsigned>(sleepStyle))&&personal::validVerse(static_cast<unsigned>(verseStyle));}
   void toggle(uint16_t flag){const uint16_t next=mask^flag;if(next>0&&(next&~ALL)==0)mask=next;}
 };
 enum Group : uint8_t { Header, Forecast, Scripture, ReadingGoal, Month, BiblePlan, BookCover, Count };

@@ -1,5 +1,6 @@
 #include "../src/activities/home/PocketCarouselModel.h"
 #include <cassert>
+#include "../src/activities/home/PersonalModel.h"
 int main(){
   using namespace pocketCarousel;
   State s;assert(s.page==Books&&s.row(4)==0);
@@ -18,6 +19,13 @@ int main(){
     assert(rows.first>=0&&rows.first+rows.count<=n&&selected>=rows.first&&selected<rows.first+rows.count);
   }
   assert(Rows::make(0,4,0,62,40).count==0);
+  State p;p.personal=true;assert(p.pageCount()==5&&p.pageAt(1)==Calendar&&p.pageAt(2)==Bible);
+  p.daily=false;p.games=false;assert(p.pageCount()==3&&p.pageAt(2)==Tools);
+  p.stepPage(-1);assert(p.page==Tools);p.openChooser();assert(p.row(p.pageCount())==2);p.stepRow(1,p.pageCount());p.choosePage();assert(p.page==Books);
+  std::string_view id,label;assert(personal::parseIndex("card-01|The Fool",id,label)&&id=="card-01");
+  assert(!personal::parseIndex("../bad|Bad",id,label)&&!personal::parseIndex("a|b|c",id,label));
+  personal::Lunar moon;assert(personal::lunar("15|W|8|2|1",15,moon)&&moon.holy&&moon.waxing&&moon.day==8);
+  assert(!personal::lunar("15|W|16|2|1",15,moon)&&!personal::lunar("14|R|8|2|0",15,moon));
   assert(shiftMonth(2000*12,-1)==2000*12);
   assert(shiftMonth(2100*12-1,1)==2100*12-1);
   assert(shiftMonth(2026*12+11,1)==2027*12);

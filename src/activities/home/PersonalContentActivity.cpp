@@ -1,0 +1,68 @@
+#include "PersonalContentActivity.h"
+#include "PocketCarouselModel.h"
+#include "components/UITheme.h"
+#include "fontIds.h"
+#include <I18n.h>
+#include <algorithm>
+#include <cstdio>
+namespace {const char* loc(const char* th,const char* en){return I18N.getLanguage()==Language::TH?th:en;}}
+bool PersonalContentActivity::open(int n){
+  if(n<0||n>=static_cast<int>(entries_.size()))return false;
+  std::string text;if(!personal::loadText(pack_,entries_[n].id,text))return false;
+  selected_=n;title_=entries_[n].label;text_=std::move(text);reading_=true;page_=0;return true;
+}
+void PersonalContentActivity::onEnter(){
+  Activity::onEnter();error_=!personal::loadIndex(pack_,entries_);
+  if(!error_&&daily_){error_=!personal::daily(pack_,title_,text_);reading_=!error_;}
+  requestUpdate();
+}
+void PersonalContentActivity::loop(){
+  using B=MappedInputManager::Button;
+  if(mappedInput.wasReleased(B::Back)){
+    if(!reading_||daily_){finish();return;}
+    RenderLock lock;reading_=false;text_.clear();error_=false;requestUpdate();return;
+  }
+  const bool prev=mappedInput.wasReleased(B::Left)||mappedInput.wasReleased(B::Up);
+  const bool next=mappedInput.wasReleased(B::Right)||mappedInput.wasReleased(B::Down);
+  const bool ok=mappedInput.wasReleased(B::Confirm);
+  if(!(prev||next||ok))return;
+  RenderLock lock;
+  if(reading_){
+    if(prev&&page_>0)--page_;
+    else if(next&&page_+1<pages_)++page_;
+    else if(!daily_&&next&&selected_+1<static_cast<int>(entries_.size()))error_=!open(selected_+1);
+    else if(!daily_&&prev&&selected_>0)error_=!open(selected_-1);
+  }else if(!entries_.empty()){
+    if(ok)error_=!open(selected_);
+    else selected_=pocketCarousel::State::wrap(selected_+(prev?-1:1),entries_.size());
+  }
+  requestUpdate();
+}
+void PersonalContentActivity::render(RenderLock&&){
+  renderer.clearScreen();const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
+  const auto& m=UITheme::getInstance().getMetrics();
+  const int x=safe.x+14,w=safe.width-28,lh=renderer.getLineHeight(UI_12_FONT_ID),small=renderer.getLineHeight(UI_10_FONT_ID);
+  int y=safe.y+m.topPadding+m.headerHeight+8;const int end=safe.y+safe.height-small-12;
+  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),personal::packName(pack_),nullptr,false);
+  if(error_){UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,3*lh},UI_12_FONT_ID,loc("ไม่พบข้อมูลหรือไฟล์ไม่ถูกต้อง","Content missing or invalid"),3);y+=3*lh+8;
+    const auto path=std::string("/content/")+personal::packFolder(pack_)+"/index.txt";
+    UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,3*small},UI_10_FONT_ID,path.c_str(),3);
+  }else if(reading_){
+    UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,2*lh},UI_12_FONT_ID,title_.c_str(),2);y+=2*lh+8;
+    renderer.drawLine(x,y,x+w,y,true);y+=10;
+    const int line=lh+5,per=std::max(1,(end-y)/line);
+    const auto lines=renderer.wrappedText(UI_12_FONT_ID,text_.c_str(),w,512);
+    pages_=std::max(1,(static_cast<int>(lines.size())+per-1)/per);page_=std::clamp(page_,0,pages_-1);
+    for(int i=page_*per;i<static_cast<int>(lines.size())&&i<(page_+1)*per&&y+lh<=end;++i,y+=line)renderer.drawText(UI_12_FONT_ID,x,y,lines[i].c_str());
+    char pos[32];snprintf(pos,sizeof(pos),"%d / %d",page_+1,pages_);renderer.drawCenteredText(UI_10_FONT_ID,end+3,pos);
+  }else{
+    const auto rows=pocketCarousel::Rows::make(end-y,entries_.size(),selected_,58,lh+10);
+    for(int i=rows.first;i<rows.first+rows.count;++i,y+=rows.height){
+      const bool active=i==selected_;if(active)renderer.fillRect(x,y,w,rows.height-2,true);
+      UITheme::drawCenteredWrappedText(renderer,Rect{x+8,y,w-16,rows.height-2},UI_12_FONT_ID,entries_[i].label.c_str(),2,!active);
+    }
+    const auto pos=std::to_string(selected_+1)+"/"+std::to_string(entries_.size());renderer.drawCenteredText(UI_10_FONT_ID,end+3,pos.c_str());
+  }
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),reading_?"":tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
+  GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
+}

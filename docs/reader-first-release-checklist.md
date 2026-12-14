@@ -136,3 +136,6 @@ Carousel appearance presets now include Soft, Classic, Pixel, Editorial, Ink and
 
 ## Pocket OS V2.1 usability polish
 Localized tab labels and directional hints; long right opens direct page chooser, long left returns to Books, existing hold Confirm resumes reading. More descriptive icons, explicit empty library state, title/author and progress, bounded row viewport, full-refresh command, and in-device illustrative theme preview before applying. No changes to book formats, SD paths, saved game data or legacy menu access. Theme preview is a sample and not a screenshot of each entire page. UI acceptance remains hardware-dependent.
+
+## Personal Edition phase 1
+Daily pack setting (Off/Bible/Tipitaka/Quran/Tarot/Mindfulness/Custom), optional Games, Today replaces separate calendar/weather carousel tabs; old Calendar and Forecast remain accessible. Gregorian and Buddhist year options, Thai lunar data loader uses verified per-month local records, explicitly reports missing data rather than estimating. Existing Bible unchanged. New content reader uses capped index and per-entry text, no executable plugins or network needed. Full religious corpora, validated lunar data and sleep studio follow separately; not implied by this commit.

@@ -11,6 +11,7 @@ struct HomeSnapshot {
 calmDashboard::Preferences loadPreferences();
 bool savePreferences(const calmDashboard::Preferences& prefs);
 HomeSnapshot loadHomeSnapshot();
+std::string cachedWeatherSummary();
 void renderLargeClock(GfxRenderer& renderer,const char* text,int x,int y,int width,int height);
 void renderHomeWidgets(GfxRenderer& renderer,const HomeSnapshot& data,int x,int y,int width,int height);
 bool beginWeatherRefresh();
