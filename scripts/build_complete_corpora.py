@@ -80,25 +80,65 @@ def make_pali_library(root,checkout):
     return inventory
 
 def official_translation(root,language,translation_key):
-    # Download the publisher's unmodified EPUB, not a reassembled translation;
-    # retain its footnotes, edition and embedded source information.
+    import io
+    import sqlite3
+    import tempfile
+    # The source's official SQLite edition is used if EPUB is unavailable.
+    # Preserve the original archive as well as every translation and footnote.
     meta=json.loads(download(API+f"translations/list/{language}/?localization=en",2_000_000))
     candidates=[x for x in meta["translations"] if x["key"]==translation_key]
     if len(candidates)!=1:raise ValueError(f"Official translation absent: {translation_key}")
     row=candidates[0]
-    url=row.get("epub_url")
-    if not url or not row.get("version"):raise ValueError("No official EPUB/version")
+    version=row.get("version")
+    if not version:raise ValueError(f"No source version: {translation_key}")
+    url=row.get("database_url") or row.get("database_uncompressed_url")
+    if not url:raise ValueError(f"No official database: {translation_key}")
     data=download(url,40_000_000)
+    if data.startswith(b"SQLite format 3\x00"):db=data;ext="sqlite"
+    else:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            members=[x for x in z.infolist() if not x.is_dir() and x.filename.lower().endswith((".sqlite",".sqlite3",".db"))]
+            if len(members)!=1 or members[0].file_size>60_000_000:raise ValueError("Invalid database archive")
+            db=z.read(members[0]);ext="zip"
     dest=root/"content/quran/library";dest.mkdir(parents=True,exist_ok=True)
-    out=dest/f"quran-{language}.epub";out.write_bytes(data)
+    (dest/f"source-{language}.{ext}").write_bytes(data)
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"source.sqlite";path.write_bytes(db)
+        con=sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)
+        try:
+            tables=con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            found=[]
+            for (table,) in tables:
+                q='"'+table.replace('"','""')+'"'
+                cols={x[1].lower() for x in con.execute("PRAGMA table_info("+q+")")}
+                if {"sura","aya","translation","footnotes"}<=cols:found.append(q)
+            if len(found)!=1:raise ValueError(f"Unexpected official schema: {tables}")
+            verses=con.execute("SELECT sura,aya,translation,footnotes FROM "+found[0]+" ORDER BY CAST(sura AS INTEGER),CAST(aya AS INTEGER)").fetchall()
+        finally:con.close()
+    expected=[]
+    for s in (root/"content/quran/quran-source.txt").read_text(encoding="utf-8-sig").splitlines():
+        if s and not s.startswith("#"):
+            ch,ay,_=s.split("|",2);expected.append((int(ch),int(ay)))
+    if len(expected)!=6236 or [(int(s),int(a)) for s,a,_,_ in verses]!=expected:
+        raise ValueError(f"Translation reference mismatch: {translation_key}")
+    books=OrderedDict()
+    for s,a,text,notes in verses:
+        if not isinstance(text,str) or not text.strip() or (notes is not None and not isinstance(notes,str)):raise ValueError("Invalid translation record")
+        # Keep all content and notes intact; markup only separates source text.
+        # Smaller spine chunks protect the X3 from very long surahs.
+        book=books.setdefault(f"Surah {int(s):03d}",OrderedDict())
+        chunk=(int(a)-1)//12+1
+        body=text+("\n\n"+notes if notes else "")
+        book.setdefault(chunk,[]).append((int(a),body,body))
+    notice=(f"{row['title']}\n{row.get('description','')}\nVersion: {version}\nPublisher/source: QuranEnc.com\n{url}\n"
+        "Source text and footnotes retained verbatim; EPUB reflow only. The original database is included. "
+        "Update to latest source edition; no inappropriate ads.\nTerms: https://quranenc.com/th/home/api/terms\n")
+    out=dest/f"quran-{language}.epub"
+    build_epub(out,row["title"],books,language,source_note=notice)
     with zipfile.ZipFile(out) as z:
-        if z.read("mimetype")!=b"application/epub+zip" or z.testzip() is not None or "META-INF/container.xml" not in z.namelist():
-            raise ValueError("Invalid publisher EPUB")
-    (dest/f"SOURCE-{language}.txt").write_text(
-        f"{row['title']}\n{row.get('description','')}\nVersion: {row['version']}\nPublisher/source: QuranEnc.com\n{url}\n"
-        "Unmodified official EPUB. Preserve its contents, notes and attribution. Update to latest source edition; no inappropriate ads.\n"
-        "Terms: https://quranenc.com/th/home/api/terms\n",encoding="utf-8")
-    return {"key":translation_key,"version":row["version"],"sha256":hashlib.sha256(data).hexdigest()}
+        if z.testzip() is not None:raise ValueError("Invalid generated EPUB")
+    (dest/f"SOURCE-{language}.txt").write_text(notice,encoding="utf-8")
+    return {"key":translation_key,"version":version,"verses":len(verses),"source_sha256":hashlib.sha256(data).hexdigest(),"sha256":hashlib.sha256(out.read_bytes()).hexdigest()}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("out",type=Path);p.add_argument("--bilara",type=Path)
@@ -115,7 +155,7 @@ def main():
     (a.out/"CORPORA.json").write_text(json.dumps(inventory,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
     (a.out/"INSTALL-EXTENDED.txt").write_text(
         "Merge content/ into SD root, retaining previous books and Bible data. Pali root library: /content/tipitaka/library. "
-        "Arabic Quran: Daily > Quran > Browse content. Official translation EPUBs: /content/quran/library. "
+        "Arabic Quran: Daily > Quran > Browse content. Translation EPUBs (source database and notes retained): /content/quran/library. "
         "Use the existing EPUB reader via Daily library or SD file browser. No complete Thai Tipitaka translation is claimed. "
         "Arabic shaping must be checked on the device. Source notices and publisher EPUBs must be kept intact.\n",encoding="utf-8")
     with (a.out/"SHA256SUMS.txt").open("w",encoding="utf-8") as f:
