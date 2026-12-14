@@ -1,0 +1,45 @@
+name: Build Nongjob SD Starter Pack
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/pocket-companion]
+    paths:
+      - 'scripts/build_sd_starter.py'
+      - 'test/test_sd_starter.py'
+      - '.github/workflows/build-sd-starter.yml'
+jobs:
+  starter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Test StarDict conversion
+        run: python3 test/test_sd_starter.py
+      - name: Install font tools
+        run: |
+          pip install freetype-py fonttools pyyaml
+          sudo apt-get update && sudo apt-get install -y libfreetype6-dev
+      - name: Build Thai reader fonts
+        run: |
+          python3 lib/EpdFont/scripts/build-sd-fonts.py --clean --verbose -j 1 --only Sarabun,NotoSansThai
+          mkdir -p dist/fonts
+          for family in Sarabun NotoSansThai; do
+            src="lib/EpdFont/scripts/output/$family"
+            for size in 8 10 12 18 28; do
+              test -s "$src/${family}_${size}.cpfont"
+            done
+            cp -r "$src" dist/fonts/
+          done
+          cp licenses/fonts.txt dist/fonts/LICENSE
+      - name: Build Bible and bilingual dictionaries
+        run: python3 scripts/build_sd_starter.py dist /tmp/starter-source
+      - name: Upload SD-ready starter pack
+        uses: actions/upload-artifact@v6
+        with:
+          name: nongjob-sd-starter
+          path: dist/
+          if-no-files-found: error
