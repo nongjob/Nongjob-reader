@@ -3,6 +3,7 @@
 #include <I18n.h>
 #include <Memory.h>
 #include <algorithm>
+#include <cctype>
 #include "CrossPointSettings.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
 #include "activities/util/SearchKeyboardActivity.h"
@@ -52,6 +53,51 @@ void DictionaryLookupActivity::lookup(){
         return;
       }
       message_=StrId::STR_DICT_LOW_MEMORY;
+    }else if(ok && result==Dictionary::LookupResult::NotFound && !dictionary_->definitionsAreHtml() &&
+             query_.find(' ')!=std::string::npos && ESP.getFreeHeap()>32*1024){
+      // Exact phrase first. This is a glossary, not semantic translation.
+      constexpr size_t MAX_WORDS=12, MAX_OUTPUT=6144, MAX_PER_WORD=400;
+      std::string glossary=I18N.getLanguage()==Language::TH ?
+          "คำศัพท์แยกคำ ไม่ใช่การแปลประโยค\n\n" :
+          "Word-by-word glossary; not a sentence translation.\n\n";
+      size_t i=0,count=0;
+      bool failed=false;
+      while(i<query_.size() && count<MAX_WORDS && glossary.size()<MAX_OUTPUT-512){
+        while(i<query_.size() && std::isspace(static_cast<unsigned char>(query_[i]))) ++i;
+        if(i==query_.size()) break;
+        const size_t start=i;
+        while(i<query_.size() && !std::isspace(static_cast<unsigned char>(query_[i]))) ++i;
+        std::string word=Dictionary::cleanWord(query_.substr(start,i-start).c_str());
+        if(word.empty()) continue;
+        std::string meaning,matched;
+        Dictionary::LookupResult why=Dictionary::LookupResult::NotFound;
+        const bool found=dictionary_->lookup(word.c_str(),meaning,matched,&why);
+        if(!found && why!=Dictionary::LookupResult::NotFound){result=why;failed=true;break;}
+        glossary+=DICTIONARY_PLAIN_HEADWORD_MARKER;
+        glossary+=word+"\n";
+        if(found){
+          if(meaning.size()>MAX_PER_WORD){
+            size_t n=MAX_PER_WORD;
+            while(n>0 && (static_cast<unsigned char>(meaning[n])&0xc0)==0x80) --n;
+            meaning.resize(n);meaning+="…";
+          }
+          glossary+=meaning;
+        }else glossary+=tr(STR_DICT_NOT_FOUND);
+        glossary+="\n\n";++count;vTaskDelay(1);
+      }
+      if(i<query_.size() && !failed)glossary+="…";
+      if(count && !failed){
+        auto a=makeUniqueNoThrow<DictionaryDefinitionActivity>(renderer,mappedInput,
+            I18N.getLanguage()==Language::TH ? "คำศัพท์" : "Glossary",std::move(glossary),false);
+        if(a){
+          dictionary_.reset();busy_=false;message_=StrId::STR_SEARCH;
+          startActivityForResult(std::move(a),[this](const ActivityResult&){requestUpdate();});return;
+        }
+        result=Dictionary::LookupResult::LowMemory;
+      }
+      message_=result==Dictionary::LookupResult::LowMemory ? StrId::STR_DICT_LOW_MEMORY :
+          result==Dictionary::LookupResult::ReadError ? StrId::STR_DICT_READ_FAILED :
+          result==Dictionary::LookupResult::Decompress ? StrId::STR_DICT_DECOMPRESS_ERROR : StrId::STR_DICT_NOT_FOUND;
     }else if(index==Dictionary::IndexResult::LowMemory||result==Dictionary::LookupResult::LowMemory)message_=StrId::STR_DICT_LOW_MEMORY;
     else if(!ok||result==Dictionary::LookupResult::ReadError)message_=StrId::STR_DICT_READ_FAILED;
     else if(result==Dictionary::LookupResult::Decompress)message_=StrId::STR_DICT_DECOMPRESS_ERROR;
