@@ -1,3 +1,4 @@
+#include "../src/activities/settings/PublicReadyModel.h"
 #include "../src/activities/home/PocketCarouselModel.h"
 #include <cassert>
 #include "../src/activities/home/PersonalModel.h"
@@ -19,6 +20,10 @@ int main(){
     assert(rows.first>=0&&rows.first+rows.count<=n&&selected>=rows.first&&selected<rows.first+rows.count);
   }
   assert(Rows::make(0,4,0,62,40).count==0);
+  auto prefs=publicReady::neutral();assert(prefs.valid()&&prefs.contentPack==personal::Pack::None&&!prefs.games);
+  publicReady::applyProfile(prefs,publicReady::Profile::Bible);assert(prefs.valid()&&prefs.contentPack==personal::Pack::Bible&&prefs.has(calmDashboard::Verse));
+  publicReady::applyProfile(prefs,publicReady::Profile::Reader);assert(!prefs.carousel&&!prefs.games&&prefs.contentPack==personal::Pack::None);
+  publicReady::applyProfile(prefs,publicReady::Profile::Full);assert(prefs.carousel&&prefs.games&&prefs.contentPack==personal::Pack::None);
   State p;p.personal=true;assert(p.pageCount()==5&&p.pageAt(1)==Calendar&&p.pageAt(2)==Bible);
   p.daily=false;p.games=false;assert(p.pageCount()==3&&p.pageAt(2)==Tools);
   p.stepPage(-1);assert(p.page==Tools);p.openChooser();assert(p.row(p.pageCount())==2);p.stepRow(1,p.pageCount());p.choosePage();assert(p.page==Books);

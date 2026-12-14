@@ -145,3 +145,6 @@ Personal Edition phase 2: Screensaver Studio offers Dashboard plus 12 distinct l
 Personal Edition phase 3: fixed host Werror, bounded streaming content index, daily preview, monthly Uposatha markers when data exists, validated SD builder with 78 original Tarot cards and 12 reflection prompts, optional pinned CC0 Thai discourse sample, user-import Tanzil and verified lunar CSV, source notices and SHA256 manifest. Full Tipitaka, Quran translations and verified lunar dates not bundled. See docs/personal-edition.md.
 
 Personal Edition phase 4: independently calculated Thai civil lunar dates for Gregorian 2026–27 from known month lengths and factual anchors cross-checked with Thai PBS and published 2027 calendars; month 88 handled correctly. No proprietary source text/art copied. Monthly parser now reads once per page and rejects incomplete/corrupt months. No astronomical phase accuracy or future years implied. New SD artifact includes 24 months of data.
+
+## V1.0 release candidate
+Fresh-SD onboarding, optional neutral usage profiles, manual support/health export with no device identifiers, confirmed reset limited to Personal Edition preferences; CI enforces 25% static RAM and 85% Flash. Existing files retained. Hardware acceptance remains required; see docs/nongjob-v1-release.md.

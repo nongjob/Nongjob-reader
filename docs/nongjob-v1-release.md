@@ -1,0 +1,42 @@
+# Nongjob OS V1.0 — release candidate / รุ่นทดสอบก่อนเผยแพร่
+
+Target: Xteink X3. Branch: feature/pocket-companion. This is NOT a Stable release until the physical acceptance checklist is completed. No automatic publishing or update to develop.
+
+## Install / ติดตั้ง
+1. Back up the entire SD card, including hidden .crosspoint. Keep a known-good firmware file (Build #74).
+2. Download xteink-x3-firmware from a successful Build Xteink X3 run; unzip and use the device's existing SD firmware update process. Do not format the SD card or use firmware for another board.
+3. Optional: merge content/ and calendar/ from the Personal Content Packs artifact into SD root. Keep /bible and all existing books. Existing Bible Expansion V2 still works; no font files are distributed by this pack.
+4. Fresh setup offers language, timezone, profiles and a guide. Back skips. Existing settings remain. Tools > Getting started & support (or Settings > Display > Calm settings) reopens it.
+5. Device health shows index presence, not verification of all data. OK exports /.crosspoint/nongjob-health.txt (no identifiers or personal reading content). The write/read-back confirms only this small file, not the whole card.
+6. Recovery resets Personal Edition preferences only; confirmation required. It does not erase books, positions, Wi-Fi or general settings. Full rollback: reinstall #74 using the existing update process; restore SD backup if necessary.
+
+## ภาษาไทย
+- สำรอง SD ทั้งหมดรวมโฟลเดอร์ซ่อน .crosspoint ก่อนอัปเดต
+- ใช้ไฟล์ firmware.bin สำหรับ X3 จาก Build ที่ผ่านเท่านั้น ไม่ต้อง Format การ์ด
+- ชุดเสริม: คัดลอก content/ และ calendar/ ไปหน้าแรก SD โดยเก็บ bible/ และหนังสือเดิม
+- Tools > เริ่มต้นและช่วยเหลือ: ภาษา เขตเวลา รูปแบบการใช้งาน ตรวจสุขภาพเครื่อง และกู้คืนเฉพาะการตั้งค่าส่วนตัว
+- หากอ่านข้อมูลไม่ได้ ตรวจชื่อโฟลเดอร์และ SOURCE.txt กด OK ลองใหม่ หรือ Back กลับ
+- บันทึกรายงานสุขภาพแล้วส่งไฟล์ nongjob-health.txt ใน .crosspoint ให้ผู้ดูแล โดยไม่ต้องต่อ USB serial
+
+## Licensing and scope
+Firmware retains the repository licence and existing upstream notices. Personal SD pack contains original Tarot reflections (78 descriptions, not illustrated decks), mindfulness and custom sample, selected Thai SuttaCentral translations with source notices, and calculated Thai civil lunar dates for 2026–27. The Tipitaka is NOT complete; Quran is a licensed-data importer only, not a bundled translation. Do not claim Arabic shaping is verified. Bible data stays separate: consult existing source notices; Thai KJV restrictions apply, so do not market the pack as unrestricted commercial content. No new religious content is mandatory. Do not redistribute unverified fonts, translations, art or calendars. See docs/personal-edition.md.
+
+## Automated gate
+- Build and all focused regressions pass on the exact candidate commit.
+- Final static RAM <=25%, Flash <=85%, expected X3 capacities enforced.
+- Personal SD builder and SHA256 checks pass.
+- CI reports static memory only, not runtime performance.
+
+## Hardware acceptance (pending)
+Record build SHA, SD type, device, UI language, pass/fail and evidence. Do not mark done based on CI.
+- Upgrade #74: books, reading position, settings, saves preserved; fresh SD: setup can be skipped, neutral profile, language/timezone work.
+- Books: EPUB/TXT/XTC, Thai/English text, 2h continuous use, long navigation, dictionary and bookmarks.
+- Pack selection: Off, Bible, all installed/missing packs, invalid UTF-8, corrupt index, SD failure; native Bible resume and plans.
+- Today: both eras, intercalary month, missing data, cached and failed Wi-Fi forecast; no unintended networking.
+- Every sleep style and scripture preview, personal BMP fallback, dark mode, 100 sleep/wake cycles; verify no periodic wake.
+- Full SD, no SD boot, interrupted power and recovery: preserve reading data; no automatic format.
+- Export health at start and end; record free/min/largest heap and battery before/after. Test on at least two physical devices with different SD cards.
+- New users can install without developer help; verify accessibility, button labels, Thai clipping.
+- No known release-blocking bugs; check source licences before redistribution.
+
+Stable V1.0 is a separate explicit decision after recorded hardware acceptance. Optional untranslated/unavailable corpus packs are clearly labelled; do not promise complete religious data.

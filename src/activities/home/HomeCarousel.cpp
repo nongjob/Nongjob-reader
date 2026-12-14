@@ -10,6 +10,7 @@
 #include "DictionaryLookupActivity.h"
 #include "activities/library/LibraryListActivity.h"
 #include "activities/settings/CalmDashboardActivity.h"
+#include "activities/settings/PublicReadyActivity.h"
 #include "CrossPointSettings.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -51,7 +52,7 @@ int HomeActivity::carouselCount()const{
     case Calendar:return 5;
     case Weather:return 3;
     case Games:return 3;
-    case Tools:return 7+(hasPlugins?1:0)+(hasOpdsServers?1:0);
+    case Tools:return 8+(hasPlugins?1:0)+(hasOpdsServers?1:0);
     default:return 0;
   }
 }
@@ -68,7 +69,7 @@ const char* HomeActivity::carouselLabel(int row)const{
     case Calendar:{const char* l[]={local("ปฏิทินรายเดือน","Monthly calendar"),local("พยากรณ์ 7 วัน","7-day forecast"),local("อัปเดตพยากรณ์","Update forecast"),tr(STR_POCKET_LOCATION),local("รูปแบบปี","Calendar era")};return l[row];}
     case Weather:{const char* l[]={local("พยากรณ์เต็ม","Full forecast"),tr(STR_POCKET_LOCATION),local("อัปเดตพยากรณ์","Update forecast")};return l[row];}
     case Games:{const char* l[]={"Sudoku","Blackjack","Tic Tac Toe"};return l[row];}
-    case Tools:{const char* l[]={tr(STR_DICT_TRANSLATE),tr(STR_POCKET_STATS),tr(STR_FILE_TRANSFER),local("ตั้งค่าด่วน","Quick settings"),tr(STR_CALM_SETTINGS),tr(STR_SETTINGS_TITLE),tr(STR_CAT_READER)};if(row<7)return l[row];return row==7&&hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER);}
+    case Tools:{const char* l[]={tr(STR_DICT_TRANSLATE),tr(STR_POCKET_STATS),tr(STR_FILE_TRANSFER),local("ตั้งค่าด่วน","Quick settings"),tr(STR_CALM_SETTINGS),tr(STR_SETTINGS_TITLE),tr(STR_CAT_READER),local("เริ่มต้นและช่วยเหลือ","Getting started & support")};if(row<8)return l[row];return row==8&&hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER);}
     default:return "";
   }
 }
@@ -143,7 +144,8 @@ void HomeActivity::activateCarousel(int row){
         case 4:theme();return;
         case 5:onSettingsOpen();return;
         case 6:activityManager.goToSettings(SettingsSection::Reader);return;
-        default:if(row==7&&hasPlugins)onPluginsOpen();else onOpdsBrowserOpen();return;
+        case 7:if(auto a=makeUniqueNoThrow<PublicReadyActivity>(renderer,mappedInput))startActivityForResult(std::move(a),[this](const ActivityResult&){refreshCarouselPrefs();});return;
+        default:if(row==8&&hasPlugins)onPluginsOpen();else onOpdsBrowserOpen();return;
       }
   }
 }

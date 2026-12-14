@@ -1,3 +1,4 @@
+#include "activities/settings/PublicReadyActivity.h"
 #include <Arduino.h>
 #include <BlePageTurner.h>
 #include <BoardConfig.h>
@@ -804,6 +805,7 @@ void setup() {
   if (gpio.hasTouch()) {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
+  publicReady::markFreshInstall(!Storage.exists("/.crosspoint/settings.json")&&!Storage.exists("/.crosspoint/calm-dashboard-v1.json")&&!isPersistedSleepWake);
   SETTINGS.loadFromFile();
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).

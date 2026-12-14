@@ -26,6 +26,8 @@ jobs:
         run: g++ -std=c++17 -Wall -Wextra -Werror test/pocket_carousel_test.cpp -o /tmp/pocket-carousel-test && /tmp/pocket-carousel-test
       - name: Validate offline Personal Content Packs
         run: python3 test/test_personal_content.py
+      - name: Validate release budget guard
+        run: python3 test/test_x3_release_budget.py
       - name: Configure host regression tests
         run: cmake -S test -B build-reader-tests -DCMAKE_BUILD_TYPE=Release
       - name: Build focused reader tests
@@ -78,11 +80,25 @@ jobs:
           ~/.platformio/penv/bin/pio --version
 
       - name: Build Xteink X3 firmware
-        run: pio run -e gh_release -j1
+        run: |
+          set -o pipefail
+          pio run -e gh_release -j1 2>&1 | tee x3-build.log
+      - name: Enforce V1 resource budget
+        run: python3 scripts/check_x3_release_budget.py x3-build.log --out x3-resource-budget.json
 
       - name: Upload firmware.bin
         uses: actions/upload-artifact@v6
         with:
           name: xteink-x3-firmware
           path: .pio/build/gh_release/firmware.bin
+          if-no-files-found: error
+
+      - name: Upload release candidate verification
+        uses: actions/upload-artifact@v6
+        with:
+          name: nongjob-v1-rc-verification
+          path: |
+            x3-resource-budget.json
+            docs/personal-edition.md
+            docs/nongjob-v1-release.md
           if-no-files-found: error

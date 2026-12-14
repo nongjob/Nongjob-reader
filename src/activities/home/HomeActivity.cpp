@@ -31,6 +31,7 @@
 #include "BiblePlanActivity.h"
 #include "BibleHomeActivity.h"
 #include "activities/settings/CalmDashboardActivity.h"
+#include "activities/settings/PublicReadyActivity.h"
 #include "activities/library/LibraryListActivity.h"
 #include <HalClock.h>
 #include <ctime>
@@ -400,6 +401,11 @@ void HomeActivity::freeCoverBuffer() {
 }
 
 void HomeActivity::loop() {
+  if(carousel_&&publicReady::takeFreshInstall()){
+    if(auto a=makeUniqueNoThrow<PublicReadyActivity>(renderer,mappedInput,true)){
+      startActivityForResult(std::move(a),[this](const ActivityResult&){refreshCarouselPrefs();});return;
+    }
+  }
   if(carousel_){loopCarousel();return;}
   const int menuCount = getMenuItemCount();
   const auto& metrics = UITheme::getInstance().getMetrics();
