@@ -200,6 +200,8 @@ void PocketCompanionActivity::render(RenderLock&&){
         renderer.drawText(UI_10_FONT_ID,x+i*cell+(cell-renderer.getTextWidth(UI_10_FONT_ID,label))/2,y,label);
       }
       y+=lh+8;renderer.drawLine(x,y,x+cell*7,y,1,true);y+=4;
+      std::array<personal::Lunar,31> lunarMonth;
+      const bool lunarReady=personal::loadLunarMonth(year,month,lunarMonth);
       for(int d=1;d<=pocket::daysInMonth(year,month);++d){
         const int pos=pocket::weekday(year,month,1)+d-1,xx=x+pos%7*cell,yy=y+pos/7*cell;
         const bool today=year==todayYear&&month==todayMonth&&d==todayDay;
@@ -207,10 +209,10 @@ void PocketCompanionActivity::render(RenderLock&&){
         if(today&&cell>6)renderer.fillRect(xx+2,yy+2,cell-4,cell-4,true);
         snprintf(buf,sizeof(buf),"%d",d);
         renderer.drawText(font,xx+(cell-renderer.getTextWidth(font,buf))/2,yy+(cell-renderer.getLineHeight(font))/2,buf,!today);
-        personal::Lunar lunar;if(cell>=lh+8&&personal::loadLunar(year,month,d,lunar)&&lunar.holy)renderer.fillRect(xx+cell-7,yy+3,3,3,!today);
+        if(cell>=lh+8&&lunarReady&&lunarMonth[d-1].holy)renderer.fillRect(xx+cell-7,yy+3,3,3,!today);
       }
       y+=cell*6;
-      if(y+lh<=bottom)center(th?"จุด = วันพระ (เมื่อมีข้อมูล)":"Dot = Uposatha (if data installed)");
+      if(y+lh<=bottom)center(lunarReady?(th?"จุด = วันพระ":"Dot = Uposatha"):(th?"ไม่มีข้อมูลจันทรคติ":"Lunar data unavailable"));
     }
   } else if(view==View::Weather){
     smartSleep::renderForecast(renderer,top,bottom);

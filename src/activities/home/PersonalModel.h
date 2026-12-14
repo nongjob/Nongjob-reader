@@ -32,7 +32,7 @@ inline constexpr bool lunar(std::string_view row,int day,Lunar& out){
   if(f[0].size()!=2||!digits(f[0])||number(f[0])!=unsigned(day)||day<1||day>31)return false;
   if(f[1]!="W"&&f[1]!="R")return false;
   if(f[2].size()>2||f[3].size()>2||!digits(f[2])||!digits(f[3])||f[4].size()!=1||(f[4]!="0"&&f[4]!="1"))return false;
-  const auto d=number(f[2]),m=number(f[3]);if(d<1||d>15||m<1||m>12)return false;
+  const auto d=number(f[2]),m=number(f[3]);if(d<1||d>15||m<1||(m>12&&m!=88))return false;
   out={int(d),int(m),f[1]=="W",f[4]=="1"};return true;
 }
 }

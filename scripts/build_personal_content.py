@@ -178,7 +178,7 @@ def lunar_import(root,path,source):
     with path.open(encoding="utf-8-sig",newline="") as f:
         for row in csv.DictReader(f):
             date=dt.date.fromisoformat(row["date"]);wax=row["phase"];day=int(row["day"]);month=int(row["month"]);holy=row["holy"]
-            if not 2000<=date.year<=2099 or wax not in ("W","R") or not 1<=day<=15 or not 1<=month<=12 or holy not in ("0","1"):raise ValueError("Invalid lunar record")
+            if not 2000<=date.year<=2099 or wax not in ("W","R") or not 1<=day<=15 or not (1<=month<=12 or month==88) or holy not in ("0","1"):raise ValueError("Invalid lunar record")
             bucket=groups.setdefault((date.year,date.month),{})
             if date.day in bucket:raise ValueError("Duplicate date")
             bucket[date.day]=f"{date.day:02d}|{wax}|{day}|{month}|{holy}"
@@ -190,6 +190,54 @@ def lunar_import(root,path,source):
         (dest/f"{year:04d}-{month:02d}.txt").write_text("\n".join(rows[d] for d in sorted(rows))+"\n",encoding="utf-8")
     (dest/"SOURCE.txt").write_text(source,encoding="utf-8")
 
+def civil_lunar_rows():
+    """Civil Thai calendar only, 2026–27. Derive daily dates from month lengths.
+    Month 2 begins 2025-12-20; 2026 includes an intercalary second month 8.
+    The following year has normal lunar months. Check published calendar anchors.
+    This is not astronomical phase prediction or a perpetual calendar.
+    """
+    start=dt.date(2025,12,20)
+    months=[2,3,4,5,6,7,8,88,9,10,11,12,1,2,3,4,5,6,7,8,9,10,11,12,1,2]
+    rows={}
+    for month in months:
+        length=30 if month%2==0 else 29
+        for i in range(length):
+            date=start+dt.timedelta(days=i)
+            phase,day=("W",i+1) if i<15 else ("R",i-14)
+            holy=int(day==8 or (phase=="W" and day==15) or i==length-1)
+            if 2026<=date.year<=2027:rows[date]=(phase,day,month,holy)
+        start+=dt.timedelta(days=length)
+    anchors={
+        "2026-01-03":("W",15,2,1),"2026-03-03":("W",15,4,1),
+        "2026-05-31":("W",15,7,1),"2026-07-29":("W",15,88,1),
+        "2026-10-26":("W",15,11,1),"2026-12-09":("R",15,12,1),
+        "2026-12-24":("W",15,1,1),"2027-01-07":("R",14,1,1),
+        "2027-02-21":("W",15,3,1),"2027-05-20":("W",15,6,1),
+        "2027-07-18":("W",15,8,1),"2027-10-15":("W",15,11,1),
+        "2027-12-27":("R",14,1,1),
+    }
+    if len(rows)!=730 or any(rows.get(dt.date.fromisoformat(d))!=v for d,v in anchors.items()):
+        raise ValueError("Civil lunar anchor mismatch")
+    return rows
+
+def built_in_calendar(root):
+    rows=civil_lunar_rows()
+    dest=root/"calendar"/"th";dest.mkdir(parents=True,exist_ok=False)
+    for year in (2026,2027):
+        for month in range(1,13):
+            lines=[]
+            for day in range(1,calendar.monthrange(year,month)[1]+1):
+                phase,lunar_day,lunar_month,holy=rows[dt.date(year,month,day)]
+                lines.append(f"{day:02d}|{phase}|{lunar_day}|{lunar_month}|{holy}")
+            (dest/f"{year:04d}-{month:02d}.txt").write_text("\n".join(lines)+"\n",encoding="utf-8")
+    (dest/"SOURCE.txt").write_text(
+        "Nongjob independently calculated Thai civil lunar calendar, Gregorian date labels, 2026–2027 only.\n"
+        "Month lengths and intercalary month checked against published factual dates. Not astronomical moon phase or local temple schedules.\n"
+        "Reference checks: https://www.thaipbs.or.th/now/content/564524\n"
+        "https://myhora.com/calendar/buddhist-2570.aspx\n"
+        "https://patithinthai.com/wan-phra/2570/\n"
+        "All output numeric factual dates; no copied editorial text, artwork or proprietary software. Other years need verified import.\n",encoding="utf-8")
+
 def build(root,include_sutta=False,quran=None,lunar=None,lunar_source=""):
     root.mkdir(parents=True,exist_ok=False)
     write_pack(root,"tarot",tarot(),"Original Nongjob reflection prompts; no copied art. 78 cards. Not predictions.\n")
@@ -198,13 +246,14 @@ def build(root,include_sutta=False,quran=None,lunar=None,lunar_source=""):
     if include_sutta:sutta_sample(root)
     if quran:quran_import(root,quran)
     if lunar:lunar_import(root,lunar,lunar_source)
+    else:built_in_calendar(root)
     (root/"INSTALL-PERSONAL.txt").write_text(
         "Merge content/ (and calendar/ if provided) into SD root. Keep /bible, /.crosspoint and all books.\n"
         "Tools > Theme packs & widgets > Daily content pack: select pack or Off.\n"
         "Tarot includes 78 original reflection descriptions; no traditional illustration reproductions.\n"
         "Tipitaka sample (when included): two Thai discourses, not the complete canon.\n"
         "Quran: import official Tanzil UTF-8 text with aya numbers and original copyright notice using --quran.\n"
-        "Thai lunar dates require independently verified monthly data; import using --lunar-csv and --lunar-source.\n"
+        "Thai civil lunar calendar 2026–2027 included; other dates require verified imports using --lunar-csv and --lunar-source.\n"
         "Personal photo: /sleep/personal.bmp, <=1024x1024, <=2 MiB. Old sleep modes remain available.\n"
         "No fonts are bundled. Preserve all SOURCE.txt files. Verify Arabic and Thai rendering on hardware.\n",encoding="utf-8")
     with (root/"SHA256SUMS.txt").open("w",encoding="utf-8") as f:

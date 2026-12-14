@@ -1,4 +1,5 @@
 #include "PersonalContent.h"
+#include "PocketModels.h"
 #include <HalStorage.h>
 #include <HalClock.h>
 #include <I18n.h>
@@ -65,17 +66,27 @@ bool daily(Pack p,std::string& label,std::string& text){
   std::vector<Entry> entries;if(!loadWindow(p,seed%static_cast<unsigned>(count),1,entries))return false;
   const auto& e=entries.front();label=e.label;return loadText(p,e.id,text);
 }
-bool loadLunar(int year,int month,int day,Lunar& out){
-  if(year<2000||year>2099||month<1||month>12||day<1||day>31)return false;
+bool loadLunarMonth(int year,int month,std::array<Lunar,31>& out){
+  out={};
+  if(year<2000||year>2099||month<1||month>12)return false;
   char path[80];snprintf(path,sizeof(path),"/calendar/th/%04d-%02d.txt",year,month);
   std::string raw;if(!Storage.readFileToString("LUNAR",path,1024,raw))return false;
-  size_t pos=0;bool found=false;Lunar result{};
+  const int total=pocket::daysInMonth(year,month);
+  size_t pos=0;int day=1;
   while(pos<raw.size()){
     const auto end=raw.find('\n',pos);auto row=std::string_view(raw).substr(pos,end==std::string::npos?end:end-pos);
-    pos=end==std::string::npos?raw.size():end+1;if(!row.empty()&&row.back()=='\r')row.remove_suffix(1);
-    Lunar value;if(lunar(row,day,value)){if(found)return false;found=true;result=value;}
+    pos=end==std::string::npos?raw.size():end+1;
+    if(!row.empty()&&row.back()=='\r')row.remove_suffix(1);
+    if(day>total||!lunar(row,day,out[day-1])){out={};return false;}
+    ++day;
   }
-  if(found)out=result;
-  return found;
+  if(day!=total+1){out={};return false;}
+  return true;
+}
+bool loadLunar(int year,int month,int day,Lunar& out){
+  if(day<1||day>pocket::daysInMonth(year,month))return false;
+  std::array<Lunar,31> data;
+  if(!loadLunarMonth(year,month,data))return false;
+  out=data[day-1];return true;
 }
 }

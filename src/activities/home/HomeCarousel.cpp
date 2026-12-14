@@ -268,7 +268,10 @@ void HomeActivity::renderCarousel(){
       centered(buf);
       personal::Lunar lunar;
       if(personal::loadLunar(today.tm_year+1900,today.tm_mon+1,today.tm_mday,lunar)){
-        if(th)snprintf(buf,sizeof(buf),"%s %d ค่ำ เดือน %d%s",lunar.waxing?"ขึ้น":"แรม",lunar.day,lunar.month,lunar.holy?" | วันพระ":"");
+        if(lunar.month==88){
+          if(th)snprintf(buf,sizeof(buf),"%s %d ค่ำ เดือน 8 หลัง%s",lunar.waxing?"ขึ้น":"แรม",lunar.day,lunar.holy?" | วันพระ":"");
+          else snprintf(buf,sizeof(buf),"%s %d, second month 8%s",lunar.waxing?"Waxing":"Waning",lunar.day,lunar.holy?" | Uposatha":"");
+        }else if(th)snprintf(buf,sizeof(buf),"%s %d ค่ำ เดือน %d%s",lunar.waxing?"ขึ้น":"แรม",lunar.day,lunar.month,lunar.holy?" | วันพระ":"");
         else snprintf(buf,sizeof(buf),"%s %d, lunar month %d%s",lunar.waxing?"Waxing":"Waning",lunar.day,lunar.month,lunar.holy?" | Uposatha":"");
         centered(buf);
       }else centered(local("ยังไม่มีข้อมูลจันทรคติไทย","Thai lunar data not installed"));

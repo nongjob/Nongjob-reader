@@ -20,7 +20,9 @@ class PersonalTests(unittest.TestCase):
             for line in (out/"SHA256SUMS.txt").read_text().splitlines():
                 digest,path=line.split("  ",1);self.assertEqual(digest,hashlib.sha256((out/path).read_bytes()).hexdigest())
             self.assertFalse((out/"content"/"quran").exists())
-            self.assertFalse((out/"calendar").exists())
+            self.assertEqual(len(list((out/"calendar/th").glob("*.txt"))),25)
+            self.assertIn("15|W|6|1|0",(out/"calendar/th/2026-12.txt").read_text())
+            self.assertIn("29|W|15|88|1",(out/"calendar/th/2026-07.txt").read_text())
     def test_bad_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):m.write_pack(Path(tmp),"bad",[("../escape","Bad","Text")],"source")

@@ -2,6 +2,7 @@
 #include "PersonalModel.h"
 #include <string>
 #include <vector>
+#include <array>
 namespace personal {
 struct Entry{std::string id,label;};
 const char* packName(Pack p);
@@ -10,5 +11,6 @@ int countIndex(Pack p);
 bool loadWindow(Pack p,int first,int count,std::vector<Entry>& entries);
 bool loadText(Pack p,const std::string& id,std::string& text);
 bool daily(Pack p,std::string& label,std::string& text);
+bool loadLunarMonth(int year,int month,std::array<Lunar,31>& out);
 bool loadLunar(int year,int month,int day,Lunar& out);
 }

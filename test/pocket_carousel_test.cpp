@@ -25,6 +25,7 @@ int main(){
   std::string_view id,label;assert(personal::parseIndex("card-01|The Fool",id,label)&&id=="card-01");
   assert(!personal::parseIndex("../bad|Bad",id,label)&&!personal::parseIndex("a|b|c",id,label));
   personal::Lunar moon;assert(personal::lunar("15|W|8|2|1",15,moon)&&moon.holy&&moon.waxing&&moon.day==8);
+  assert(personal::lunar("29|W|15|88|1",29,moon)&&moon.month==88);
   assert(!personal::lunar("15|W|16|2|1",15,moon)&&!personal::lunar("14|R|8|2|0",15,moon));
   assert(shiftMonth(2000*12,-1)==2000*12);
   assert(shiftMonth(2100*12-1,1)==2100*12-1);
