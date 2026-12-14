@@ -51,15 +51,23 @@ static int scan(Pack p,int first,int wanted,std::vector<Entry>* entries){
   return count;
 }
 int countIndex(Pack p){return scan(p,0,0,nullptr);}
+int packStatus(Pack p){
+  if(p==Pack::None)return 0;
+  if(p==Pack::Bible)return Storage.exists("/bible/kjv-v1/nav/books.txt")?1:-1;
+  return countIndex(p);
+}
 bool loadWindow(Pack p,int first,int count,std::vector<Entry>& entries){
+  entries.clear();
   if(first<0||count<1||count>24)return false;
   const int total=scan(p,first,count,&entries);return total>first&&!entries.empty();
 }
 bool loadText(Pack p,const std::string& id,std::string& text){
-  text.clear();if(p==Pack::None||p==Pack::Bible||!safeId(id))return false;
-  return Storage.readFileToString("PACK",(root(p)+"text/"+id+".txt").c_str(),maxText,text)&&!text.empty();
+  text.clear();if(p==Pack::None||p==Pack::Bible||!validPack(static_cast<unsigned>(p))||!safeId(id))return false;
+  if(!Storage.readFileToString("PACK",(root(p)+"text/"+id+".txt").c_str(),maxText,text)||text.empty()||text.size()>maxText||!validUtf8(text,true)){text.clear();return false;}
+  return true;
 }
 bool daily(Pack p,std::string& label,std::string& text){
+  label.clear();text.clear();
   const int count=countIndex(p);if(count<=0)return false;
   time_t now=time(nullptr),rtc;if(halClock.utcNow(rtc)&&rtc>=1704067200)now=rtc;
   tm t{};unsigned seed=0;if(now>=1704067200&&localtime_r(&now,&t))seed=unsigned(t.tm_year+1900)*366u+unsigned(t.tm_yday);

@@ -657,7 +657,7 @@ void renderStudio(GfxRenderer& renderer,calmDashboard::Preferences p,bool previe
       break;
     }
     case S::Moon:{
-      const int n=std::min(100,f.w/3);for(int yy=-n/2;yy<=n/2;++yy){const int span=static_cast<int>(sqrt(std::max(0.0,double(n*n/4-yy*yy))));renderer.drawLine(cx-span,cy-hero/2+yy,cx+span,cy-hero/2+yy,true);const int off=yy+12;if(std::abs(off)<n/2){const int cut=static_cast<int>(sqrt(std::max(0.0,double(n*n/4-off*off))));renderer.drawLine(std::max(cx-span,cx+18-cut),cy-hero/2+yy,std::min(cx+span,cx+18+cut),cy-hero/2+yy,false);}}
+      const int n=std::min(100,f.w/3);for(int yy=-n/2;yy<=n/2;++yy){const int span=static_cast<int>(sqrt(std::max(0.0,double(n*n/4-yy*yy))));renderer.drawLine(cx-span,cy-hero/2+yy,cx+span,cy-hero/2+yy,true);const int off=yy+12;if(std::abs(off)<n/2){const int cut=static_cast<int>(sqrt(std::max(0.0,double(n*n/4-off*off))));const int l=std::max(cx-span,cx+18-cut),r=std::min(cx+span,cx+18+cut);if(l<=r)renderer.drawLine(l,cy-hero/2+yy,r,cy-hero/2+yy,false);}}
       f.center(cy+hero/2,loc("ราตรีสวัสดิ์","Good night"),UI_12_FONT_ID);break;
     }
     case S::Weather:renderForecast(renderer,top,low);break;

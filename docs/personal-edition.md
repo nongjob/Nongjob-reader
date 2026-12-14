@@ -26,3 +26,6 @@ UTF-8 index.txt begins NJCONTENT1, then sorted unique id|label rows. IDs use low
 
 ## Acceptance gate
 CI build and host regressions are necessary, not hardware validation. On X3 verify Thai/Arabic shaping, SD removal and corrupt content fallback, menu cycling with optional pages off, upgrade from #69, Bible reading position retained, weather update failure, all 19 sleep previews, deep sleep and runtime free heap. Full Tipitaka collection, calendar years beyond 2026–2027 and country-specific holiday data, Quran translation coverage and hardware verification remain release gates. Do not claim public-ready until they are resolved.
+
+## Pack selection and recovery
+The Daily content pack screen now shows the current selection and index status for each pack. Index presence does not certify every referenced text. Select Off to hide Daily; switching does not erase files. Leaving Bible for another pack switches an explicitly selected Bible sleep mode back to Dashboard; it may be reselected separately. Invalid UTF-8 and unsafe control bytes are rejected, and missing/corrupt pack data offers retry/back. No background downloads or network activity are needed for the reader.

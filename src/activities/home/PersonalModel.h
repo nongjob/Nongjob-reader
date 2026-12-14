@@ -17,10 +17,33 @@ inline constexpr bool safeId(std::string_view s){
   for(char c:s)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_'))return false;
   return true;
 }
+// Reject invalid UTF-8, NUL and control characters before handing text to the renderer.
+// Newlines and tabs are allowed only in content bodies. Preserve legitimate
+// Arabic and Thai combining marks and Unicode directional controls.
+inline constexpr bool validUtf8(std::string_view s,bool multiline){
+  size_t i=0;
+  while(i<s.size()){
+    const unsigned a=static_cast<unsigned char>(s[i++]);
+    if(a<0x80){
+      if(a<0x20&&!(multiline&&(a==9||a==10||a==13)))return false;
+      if(a==0x7f)return false;
+      continue;
+    }
+    unsigned n=0,cp=0,min=0;
+    if(a>=0xc2&&a<=0xdf){n=1;cp=a&31;min=0x80;}
+    else if(a>=0xe0&&a<=0xef){n=2;cp=a&15;min=0x800;}
+    else if(a>=0xf0&&a<=0xf4){n=3;cp=a&7;min=0x10000;}
+    else return false;
+    if(n>s.size()-i)return false;
+    while(n--){const unsigned b=static_cast<unsigned char>(s[i++]);if((b&0xc0)!=0x80)return false;cp=(cp<<6)|(b&63);}
+    if(cp<min||cp>0x10ffff||(cp>=0xd800&&cp<=0xdfff)||(cp>=0x80&&cp<=0x9f))return false;
+  }
+  return true;
+}
 inline constexpr bool parseIndex(std::string_view line,std::string_view& id,std::string_view& label){
   const auto p=line.find('|');if(p==std::string_view::npos)return false;
   id=line.substr(0,p);label=line.substr(p+1);
-  return safeId(id)&&!label.empty()&&label.size()<=160&&label.find('|')==std::string_view::npos;
+  return safeId(id)&&!label.empty()&&label.size()<=160&&label.find('|')==std::string_view::npos&&validUtf8(label,false);
 }
 inline constexpr bool digits(std::string_view s){if(s.empty())return false;for(char c:s)if(c<'0'||c>'9')return false;return true;}
 inline constexpr unsigned number(std::string_view s){unsigned n=0;for(char c:s)n=n*10+unsigned(c-'0');return n;}

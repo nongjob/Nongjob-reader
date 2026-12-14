@@ -29,6 +29,11 @@ void PersonalContentActivity::loop(){
   const bool ok=mappedInput.wasReleased(B::Confirm);
   if(!(prev||next||ok))return;
   RenderLock lock;
+  if(error_){
+    if(ok){count_=personal::countIndex(pack_);windowFirst_=-1;error_=count_<=0;if(!error_&&daily_){error_=!personal::daily(pack_,title_,text_);reading_=!error_;}else if(!error_){reading_=false;selected_=std::clamp(selected_,0,count_-1);}}
+    else if(count_>0&&!daily_){reading_=false;error_=false;selected_=pocketCarousel::State::wrap(selected_+(prev?-1:1),count_);}
+    requestUpdate();return;
+  }
   if(reading_){
     if(prev&&page_>0)--page_;
     else if(next&&page_+1<pages_)++page_;
@@ -49,6 +54,7 @@ void PersonalContentActivity::render(RenderLock&&){
   if(error_){UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,3*lh},UI_12_FONT_ID,loc("ไม่พบข้อมูลหรือไฟล์ไม่ถูกต้อง","Content missing or invalid"),3);y+=3*lh+8;
     const auto path=std::string("/content/")+personal::packFolder(pack_)+"/index.txt";
     UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,3*small},UI_10_FONT_ID,path.c_str(),3);
+    y+=3*small+8;UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,2*small},UI_10_FONT_ID,loc("OK ลองใหม่ | Back กลับ","OK retry | Back return"),2);
   }else if(reading_){
     UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,2*lh},UI_12_FONT_ID,title_.c_str(),2);y+=2*lh+8;
     renderer.drawLine(x,y,x+w,y,true);y+=10;
@@ -60,7 +66,12 @@ void PersonalContentActivity::render(RenderLock&&){
   }else{
     const auto rows=pocketCarousel::Rows::make(end-y,count_,selected_,58,lh+10);
     if(rows.count>0&&(windowFirst_!=rows.first||static_cast<int>(entries_.size())!=std::min(24,rows.count))){
-      if(!personal::loadWindow(pack_,rows.first,std::min(24,rows.count),entries_)){error_=true;requestUpdate();return;}
+      if(!personal::loadWindow(pack_,rows.first,std::min(24,rows.count),entries_)){
+        error_=true;windowFirst_=-1;
+        UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,3*lh},UI_12_FONT_ID,loc("อ่านข้อมูลไม่ได้ | OK ลองใหม่","Cannot read data | OK retry"),3);
+        const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
+        GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();return;
+      }
       windowFirst_=rows.first;
     }
     for(int i=rows.first;i<rows.first+static_cast<int>(entries_.size());++i,y+=rows.height){
@@ -69,6 +80,6 @@ void PersonalContentActivity::render(RenderLock&&){
     }
     const auto pos=std::to_string(selected_+1)+"/"+std::to_string(count_);renderer.drawCenteredText(UI_10_FONT_ID,end+3,pos.c_str());
   }
-  const auto hints=mappedInput.mapLabels(tr(STR_BACK),reading_?"":tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),reading_&&!error_?"":tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
 }

@@ -27,6 +27,8 @@ class PersonalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):m.write_pack(Path(tmp),"bad",[("../escape","Bad","Text")],"source")
             with self.assertRaises(ValueError):m.write_pack(Path(tmp),"bad",[("id","Bad","x"*4097)],"source")
+            with self.assertRaises(ValueError):m.write_pack(Path(tmp),"bad",[("id","Bad","x\x01y")],"source")
+            with self.assertRaises(ValueError):m.write_pack(Path(tmp),"bad",[("id","Bad\tlabel","text")],"source")
             with self.assertRaises(ValueError):m.write_pack(Path(tmp),"bad",[("id","Bad","a"),("id","Other","b")],"source")
     def test_bilara(self):
         items=m.bilara_items({"mn1:1.1":"ทดสอบ","mn1:1.2":"text"},"mn1")

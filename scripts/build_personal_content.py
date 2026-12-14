@@ -73,7 +73,7 @@ REFLECTIONS=[
     ("Enough","ไม่จำเป็นต้องทำทุกอย่างให้เสร็จในวันเดียว"),
 ]
 def check_text(s):
-    if not isinstance(s,str) or not s.strip() or "\x00" in s or len(s.encode("utf-8"))>MAX_TEXT:
+    if not isinstance(s,str) or not s.strip() or any((ord(ch)<32 and ch not in "\t\n\r") or 127<=ord(ch)<=159 for ch in s) or len(s.encode("utf-8"))>MAX_TEXT:
         raise ValueError("Invalid or oversized content")
     return s
 
@@ -85,7 +85,7 @@ def write_pack(root,name,items,source):
     for ident,label,text in sorted(items):
         if not re.fullmatch(r"[a-z0-9_-]{1,32}",ident) or ident in seen:
             raise ValueError("Invalid or duplicate content ID")
-        if not label or "|" in label or "\n" in label or "\r" in label or "\x00" in label or len(label.encode("utf-8"))>160:
+        if not label or "|" in label or "\n" in label or "\r" in label or any(ord(ch)<32 or 127<=ord(ch)<=159 for ch in label) or len(label.encode("utf-8"))>160:
             raise ValueError("Invalid label")
         check_text(text);seen.add(ident);lines.append(f"{ident}|{label}")
     index="\n".join(lines)+"\n"

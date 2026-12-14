@@ -57,7 +57,11 @@ void CalmDashboardActivity::change(){
   auto candidate=prefs_;
   if(selected_==0){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;requestUpdate();return;}
   if(selected_==20)candidate.shuffleSleep=!candidate.shuffleSleep;
-  else if(selected_==17){candidate.contentPack=static_cast<personal::Pack>((static_cast<unsigned>(candidate.contentPack)+1)%static_cast<unsigned>(personal::Pack::Count));}
+  else if(selected_==17){
+    contentIndex_=static_cast<int>(prefs_.contentPack);contentPicker_=true;failed_=false;
+    for(int i=0;i<static_cast<int>(personal::Pack::Count);++i)contentStatus_[i]=personal::packStatus(static_cast<personal::Pack>(i));
+    requestUpdate();return;
+  }
   else if(selected_==18)candidate.games=!candidate.games;
   else if(selected_==16)candidate.carousel=!candidate.carousel;
   else if(selected_==15){preset_=(preset_+1)%4;candidate.mask=calmDashboard::presets[preset_];}
@@ -73,6 +77,15 @@ void CalmDashboardActivity::change(){
 }
 void CalmDashboardActivity::loop(){
   using B=MappedInputManager::Button;
+  if(contentPicker_){
+    constexpr int n=static_cast<int>(personal::Pack::Count);
+    if(mappedInput.wasReleased(B::Back)){contentPicker_=false;requestUpdate();return;}
+    if(mappedInput.wasReleased(B::Confirm)){applyContentPack();return;}
+    if(mappedInput.wasReleased(B::NavPrevious))contentIndex_=(contentIndex_+n-1)%n;
+    else if(mappedInput.wasReleased(B::NavNext))contentIndex_=(contentIndex_+1)%n;
+    else return;
+    requestUpdate();return;
+  }
   if(studio_){
     if(mappedInput.wasReleased(B::Back)){if(studioPreview_)studioPreview_=false;else studio_=false;requestUpdate();return;}
     if(mappedInput.wasReleased(B::Confirm)){if(studioPreview_)applyStudio();else{studioPreview_=true;requestUpdate();}return;}
@@ -107,6 +120,7 @@ void CalmDashboardActivity::loop(){
   else if(mappedInput.wasReleased(B::NavNext)){selected_=(selected_+1)%count;requestUpdate();}
 }
 void CalmDashboardActivity::render(RenderLock&&){
+  if(contentPicker_){renderContentPicker();return;}
   if(studio_){renderStudioPicker();return;}
   if(packPreview_){renderPackPreview();return;}
   if(preview_){smartSleep::renderPreview(renderer,prefs_);renderer.displayBuffer();return;}
@@ -242,5 +256,46 @@ void CalmDashboardActivity::renderStudioPicker(){
   renderer.drawCenteredText(UI_10_FONT_ID,end+2,pos.c_str());
   renderer.drawCenteredText(UI_10_FONT_ID,end+lh+5,failed_?tr(STR_POCKET_SAVE_ERROR):th?"OK ดูตัวอย่าง":"OK preview");
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_PREVIEW),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
+}
+
+void CalmDashboardActivity::applyContentPack(){
+  auto candidate=prefs_;candidate.contentPack=static_cast<personal::Pack>(contentIndex_);
+  // Selection never installs, removes or rewrites a user's content files.
+  // Do not leave an explicit Bible sleep screen selected when switching
+  // to a different pack; the user can still reselect it in Studio.
+  failed_=!smartSleep::savePreferences(candidate);
+  if(!failed_){
+    prefs_=candidate;
+    if(candidate.contentPack!=personal::Pack::Bible&&SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE){
+      SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;SETTINGS.saveToFile();
+    }
+    contentPicker_=false;
+  }
+  requestUpdate();
+}
+void CalmDashboardActivity::renderContentPicker(){
+  renderer.clearScreen();const auto& m=UITheme::getInstance().getMetrics();
+  const auto a=UITheme::getInstance().getScreenSafeArea(renderer,true);const bool th=I18N.getLanguage()==Language::TH;
+  const int x=a.x+12,w=a.width-24,lh=renderer.getLineHeight(UI_10_FONT_ID),body=renderer.getLineHeight(UI_12_FONT_ID);
+  int y=a.y+m.topPadding+m.headerHeight+8;const int end=a.y+a.height-3*lh-14;
+  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),th?"ชุดเนื้อหารายวัน":"Daily content packs",nullptr,false);
+  constexpr int n=static_cast<int>(personal::Pack::Count);
+  const int row=std::max(38,body+lh+12),visible=std::max(1,(end-y)/row),first=std::max(0,std::min(contentIndex_-visible/2,n-visible));
+  for(int i=first;i<n&&i<first+visible&&y+row<=end;++i,y+=row){
+    const auto p=static_cast<personal::Pack>(i);const bool focus=i==contentIndex_;
+    if(focus)renderer.drawRoundedRect(x,y,w,row-3,2,5,true);
+    std::string label=personal::packName(p);if(p==prefs_.contentPack)label+=" *";
+    renderer.drawText(UI_12_FONT_ID,x+12,y+3,renderer.truncatedText(UI_12_FONT_ID,label.c_str(),w-24).c_str());
+    std::string status;
+    if(i==0)status=th?"ซ่อนหน้า Daily":"Hide Daily page";
+    else if(contentStatus_[i]<0)status=th?"ยังไม่มีข้อมูลหรือไฟล์ไม่ถูกต้อง":"Missing or invalid index";
+    else if(p==personal::Pack::Bible)status=th?"พบสารบัญ Bible TXT":"Bible TXT index found";
+    else status=std::to_string(contentStatus_[i])+(th?" รายการในสารบัญ":" indexed entries");
+    renderer.drawText(UI_10_FONT_ID,x+12,y+body+5,renderer.truncatedText(UI_10_FONT_ID,status.c_str(),w-24).c_str());
+  }
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2,w,lh+2},UI_10_FONT_ID,failed_?tr(STR_POCKET_SAVE_ERROR):th?"* ชุดปัจจุบัน | OK เลือก":"* Current pack | OK select",1);
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,end+lh+5,w,2*lh},UI_10_FONT_ID,th?"ไม่ลบข้อมูลเมื่อเปลี่ยนชุด":"Switching packs keeps your files",2);
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
 }

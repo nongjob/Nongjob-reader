@@ -8,6 +8,8 @@ struct Entry{std::string id,label;};
 const char* packName(Pack p);
 const char* packFolder(Pack p);
 int countIndex(Pack p);
+// -1 absent/invalid, 0 disabled, positive entry count (Bible index presence only).
+int packStatus(Pack p);
 bool loadWindow(Pack p,int first,int count,std::vector<Entry>& entries);
 bool loadText(Pack p,const std::string& id,std::string& text);
 bool daily(Pack p,std::string& label,std::string& text);

@@ -24,6 +24,15 @@ int main(){
   p.stepPage(-1);assert(p.page==Tools);p.openChooser();assert(p.row(p.pageCount())==2);p.stepRow(1,p.pageCount());p.choosePage();assert(p.page==Books);
   std::string_view id,label;assert(personal::parseIndex("card-01|The Fool",id,label)&&id=="card-01");
   assert(!personal::parseIndex("../bad|Bad",id,label)&&!personal::parseIndex("a|b|c",id,label));
+  assert(personal::validUtf8("ภาษาไทย / العربية",false));
+  assert(personal::validUtf8("line\nnext\tline",true));
+  assert(!personal::validUtf8("line\nnext",false));
+  assert(!personal::validUtf8(std::string_view("a\0b",3),true));
+  assert(!personal::validUtf8("\xc0\x80",true));
+  assert(!personal::validUtf8("\xed\xa0\x80",true));
+  assert(!personal::validUtf8("\xf4\x90\x80\x80",true));
+  assert(!personal::validUtf8("\xe0\xb8",true));
+  assert(!personal::parseIndex("bad|a\tb",id,label));
   personal::Lunar moon;assert(personal::lunar("15|W|8|2|1",15,moon)&&moon.holy&&moon.waxing&&moon.day==8);
   assert(personal::lunar("29|W|15|88|1",29,moon)&&moon.month==88);
   assert(!personal::lunar("15|W|16|2|1",15,moon)&&!personal::lunar("14|R|8|2|0",15,moon));

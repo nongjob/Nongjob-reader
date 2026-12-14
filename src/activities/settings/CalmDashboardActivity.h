@@ -8,6 +8,11 @@ class CalmDashboardActivity final:public Activity{
   int pack_=0;
   bool studio_=false,studioPreview_=false;
   int studioIndex_=0;
+  bool contentPicker_=false;
+  int contentIndex_=0;
+  std::array<int,static_cast<int>(personal::Pack::Count)> contentStatus_{};
+  void renderContentPicker();
+  void applyContentPack();
   void applyStudio();
   void renderStudioPicker();
   void applyPack();
