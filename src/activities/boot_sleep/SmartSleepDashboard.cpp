@@ -134,16 +134,17 @@ bool cached(const Location& loc, CachedWeather& out) {
 }
 
 const char* description(int code) {
-  if (code == 0) return "Clear";
-  if (code <= 2) return "Partly cloudy";
-  if (code == 3) return "Overcast";
-  if (code <= 48) return "Fog";
-  if (code <= 57) return "Drizzle";
-  if (code <= 67) return "Rain";
-  if (code <= 77) return "Snow";
-  if (code <= 82) return "Showers";
-  if (code <= 86) return "Snow showers";
-  return "Thunderstorms";
+  const bool th=I18N.getLanguage()==Language::TH;
+  if (code == 0) return th?"ท้องฟ้าแจ่มใส":"Clear";
+  if (code <= 2) return th?"มีเมฆบางส่วน":"Partly cloudy";
+  if (code == 3) return th?"เมฆมาก":"Overcast";
+  if (code <= 48) return th?"มีหมอก":"Fog";
+  if (code <= 57) return th?"ฝนปรอย":"Drizzle";
+  if (code <= 67) return th?"ฝนตก":"Rain";
+  if (code <= 77) return th?"หิมะ":"Snow";
+  if (code <= 82) return th?"ฝนตกเป็นช่วง":"Showers";
+  if (code <= 86) return th?"หิมะตกเป็นช่วง":"Snow showers";
+  return th?"พายุฝนฟ้าคะนอง":"Thunderstorms";
 }
 }  // namespace
 
@@ -263,12 +264,12 @@ bool beginWeatherRefresh() {
   return writeJson(ATTEMPT, attempt);
 }
 
-void refreshWeather() {
-  if (WiFi.status() != WL_CONNECTED) return;
+bool refreshWeather() {
+  if (WiFi.status() != WL_CONNECTED) return false;
   if (ESP.getFreeHeap() < HttpDownloader::MIN_TLS_FREE_HEAP ||
-      ESP.getMaxAllocHeap() < HttpDownloader::MIN_TLS_MAX_ALLOC) return;
+      ESP.getMaxAllocHeap() < HttpDownloader::MIN_TLS_MAX_ALLOC) return false;
   Location loc;
-  if (!location(loc)) return;
+  if (!location(loc)) return false;
   char url[512];
   snprintf(url, sizeof(url),
            "https://api.open-meteo.com/v1/forecast?latitude=%.5f&longitude=%.5f"
@@ -280,18 +281,18 @@ void refreshWeather() {
         if (n > MAX_BODY - raw.size()) return false;
         raw.append(reinterpret_cast<const char*>(bytes), n);
         return true;
-      })) return;
+      })) return false;
   JsonDocument data;
   CachedWeather parsed;
-  if (deserializeJson(data, raw) || !parseWeather(data.as<JsonVariantConst>(), parsed)) return;
+  if (deserializeJson(data, raw) || !parseWeather(data.as<JsonVariantConst>(), parsed)) return false;
   const time_t now = utcNow();
-  if (now < MIN_DATE) return;
+  if (now < MIN_DATE) return false;
   JsonDocument doc;
   doc["lat"] = loc.lat;
   doc["lon"] = loc.lon;
   doc["fetched"] = static_cast<int64_t>(now);
   doc["data"].set(data.as<JsonVariantConst>());
-  writeJson(CACHE, doc);
+  return writeJson(CACHE, doc);
 }
 
 bool setLocation(const char* name,double lat,double lon) {
@@ -310,9 +311,18 @@ void renderForecast(GfxRenderer& renderer,int top,int bottom) {
   if(!location(loc)||!cached(loc,w)){center(th?"ยังไม่มีข้อมูลพยากรณ์":"No cached forecast");center(th?"เลือกเมืองและเชื่อม Wi-Fi":"Select city; connect Wi-Fi");return;}
   UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,body+8},UI_12_FONT_ID,loc.name.c_str(),1);
   y+=body+10;
-  const int hero=std::min(85,std::max(body,(bottom-y-(w.count+2)*(line+6))/2));
+  const int hero=std::min(100,std::max(body,(bottom-y-(w.count+2)*(line+6))/2));
   snprintf(buf,sizeof(buf),"%.0f C",w.temp);
-  if(y+hero+line+8<bottom){renderLargeClock(renderer,buf,x,y,width,hero);y+=hero+3;}
+  if(y+hero+line+8<bottom){
+    const int iconSpace=width>=180&&hero>=44?44:0;
+    renderLargeClock(renderer,buf,x,y,width-iconSpace,hero);
+    if(iconSpace){
+      const int ix=x+width-40,iy=y+(hero-32)/2;
+      if(w.code<=1){renderer.drawRoundedRect(ix+8,iy+8,16,16,2,8,true);renderer.drawLine(ix+16,iy,ix+16,iy+5,true);renderer.drawLine(ix+16,iy+27,ix+16,iy+32,true);renderer.drawLine(ix,iy+16,ix+5,iy+16,true);renderer.drawLine(ix+27,iy+16,ix+32,iy+16,true);}
+      else{renderer.drawRoundedRect(ix+6,iy+4,20,20,1,9,true);renderer.fillRect(ix+1,iy+14,30,13,false);renderer.drawRoundedRect(ix+1,iy+14,30,13,1,6,true);if(w.code>=51)for(int i=0;i<3;++i)renderer.drawLine(ix+8+i*8,iy+28,ix+6+i*8,iy+33,true);}
+    }
+    y+=hero+3;
+  }
   else center(buf);
   center(description(w.code));
   const int row=std::max(1,std::min(52,(bottom-y-2*(line+5))/std::max(1,w.count)));
@@ -331,7 +341,7 @@ void renderForecast(GfxRenderer& renderer,int top,int bottom) {
     renderer.drawLine(x,y+row-1,x+width,y+row-1,1,true);y+=row;
   }
   const time_t now=utcNow();
-  if(y+line<=bottom)center(now<w.fetched||now-w.fetched>=REFRESH_SECONDS?"Cached | Open-Meteo":"Updated | Open-Meteo");
+  if(y+line<=bottom)center(now<w.fetched||now-w.fetched>=REFRESH_SECONDS?(th?"ข้อมูลเดิม | Open-Meteo":"Cached | Open-Meteo"):(th?"อัปเดตแล้ว | Open-Meteo":"Updated | Open-Meteo"));
 }
 
 namespace {

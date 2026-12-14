@@ -42,7 +42,7 @@ void BibleNavigationActivity::onEnter(){
   requestUpdate();
 }
 void BibleNavigationActivity::savePosition(){
-  if(!positionDirty_||books_.empty()||chapters_.empty())return;
+  if(!positionDirty_||stage_!=3||books_.empty()||chapters_.empty()||book_<0||book_>=static_cast<int>(books_.size())||chapter_<0||chapter_>=static_cast<int>(chapters_.size())||verse_<0||verse_>=static_cast<int>(chapters_[chapter_].verses.size()))return;
   JsonDocument d;d["code"]=books_[book_].code;d["chapter"]=chapters_[chapter_].number;d["verse"]=chapters_[chapter_].verses[verse_];d["lang"]=language_;
   String raw;serializeJson(d,raw);
   if(Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile("/.crosspoint/bible-position.tmp",raw)&&Storage.replaceFile("/.crosspoint/bible-position.tmp","/.crosspoint/bible-position.json"))positionDirty_=false;
@@ -108,6 +108,7 @@ void BibleNavigationActivity::moveVerse(int direction){
 }
 void BibleNavigationActivity::loop(){
   using B=MappedInputManager::Button;
+  RenderLock lock;
   if(stage_==3){
     if(mappedInput.wasReleased(B::Back)){savePosition();stage_=2;selected_=verse_;error_=false;requestUpdate();return;}
     if(mappedInput.wasReleased(B::Confirm)){language_=(language_+1)%3;page_=0;positionDirty_=true;}
@@ -117,7 +118,7 @@ void BibleNavigationActivity::loop(){
     requestUpdate();return;
   }
   if(mappedInput.wasReleased(B::Back)){
-    if(stage_==0){finish();return;}
+    if(stage_==0){lock.unlock();finish();return;}
     --stage_;selected_=stage_==0?book_:chapter_;error_=false;requestUpdate();return;
   }
   const int count=stage_==0?books_.size():stage_==1?chapters_.size():chapters_[chapter_].verses.size();

@@ -14,7 +14,7 @@ HomeSnapshot loadHomeSnapshot();
 void renderLargeClock(GfxRenderer& renderer,const char* text,int x,int y,int width,int height);
 void renderHomeWidgets(GfxRenderer& renderer,const HomeSnapshot& data,int x,int y,int width,int height);
 bool beginWeatherRefresh();
-void refreshWeather();
+bool refreshWeather();
 bool setLocation(const char* name,double lat,double lon);
 void renderForecast(GfxRenderer& renderer,int top,int bottom);
 void render(GfxRenderer& renderer);

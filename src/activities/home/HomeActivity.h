@@ -35,6 +35,8 @@ class HomeActivity final : public Activity {
   DailyVerseSource carouselVerse_;
   int calendarOffset_=0;
   bool calendarBE_=false;
+  std::string weatherNotice_;
+  void updateCarouselWeather();
   void loopCarousel();
   void renderCarousel();
   int carouselCount()const;

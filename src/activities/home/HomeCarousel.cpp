@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <ctime>
+#include <WiFi.h>
+#include "activities/network/WifiSelectionActivity.h"
 namespace {
 using namespace pocketCarousel;
 const char* local(const char* th,const char* en){return I18N.getLanguage()==Language::TH?th:en;}
@@ -57,7 +59,7 @@ const char* HomeActivity::carouselLabel(int row)const{
     case Books:{const char* l[]={hasContinueReading?tr(STR_CONTINUE_READING):tr(STR_LIBRARY),tr(STR_LIBRARY),local("รายการโปรด","Favorites"),tr(STR_BROWSE_FILES)};return l[row];}
     case Bible:{const char* l[]={local("อ่านพระคัมภีร์ต่อ","Continue scripture"),tr(STR_BIBLE_OLD),tr(STR_BIBLE_NEW),tr(STR_DAILY_VERSE),tr(STR_BIBLE_SEARCH),tr(STR_BIBLE_SAVED),tr(STR_BIBLE_PLAN_TRACKER)};return l[row];}
     case Calendar:{const char* l[]={local("เดือนก่อนหน้า","Previous month"),local("เดือนถัดไป","Next month"),local("วันนี้","Today"),"BE / CE"};return l[row];}
-    case Weather:{const char* l[]={local("พยากรณ์เต็ม","Full forecast"),tr(STR_POCKET_LOCATION),local("รีเฟรชเมื่อเชื่อม Wi-Fi","Refresh when online")};return l[row];}
+    case Weather:{const char* l[]={local("พยากรณ์เต็ม","Full forecast"),tr(STR_POCKET_LOCATION),local("อัปเดตพยากรณ์","Update forecast")};return l[row];}
     case Games:{const char* l[]={"Sudoku","Blackjack","Tic Tac Toe"};return l[row];}
     case Tools:{const char* l[]={tr(STR_DICT_TRANSLATE),tr(STR_POCKET_STATS),tr(STR_FILE_TRANSFER),local("ตั้งค่าด่วน","Quick settings"),tr(STR_CALM_SETTINGS),tr(STR_SETTINGS_TITLE),tr(STR_CAT_READER)};if(row<7)return l[row];return row==7&&hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER);}
     default:return "";
@@ -67,6 +69,22 @@ void HomeActivity::refreshCarouselPrefs(){
   // A pack can alter global geometry or disable the carousel. Recreate Home
   // rather than reuse a layout constructed for a different theme.
   activityManager.goHome();
+}
+void HomeActivity::updateCarouselWeather(){
+  auto fetch=[this](bool connected,bool owned){
+    bool ok=false;
+    if(connected){
+      {RenderLock lock;weatherNotice_=local("กำลังอัปเดต","Updating forecast");}
+      requestUpdateAndWait();
+      {RenderLock lock;ok=smartSleep::refreshWeather();}
+    }
+    if(owned){WiFi.disconnect();WiFi.mode(WIFI_OFF);}
+    {RenderLock lock;weatherNotice_=ok?local("อัปเดตแล้ว","Forecast updated"):local("อัปเดตไม่สำเร็จ ใช้ข้อมูลเดิม","Update unavailable; cached data retained");}
+    requestUpdate();
+  };
+  if(WiFi.status()==WL_CONNECTED){fetch(true,false);return;}
+  if(auto a=makeUniqueNoThrow<WifiSelectionActivity>(renderer,mappedInput,true))
+    startActivityForResult(std::move(a),[fetch](const ActivityResult& result){const auto* wifi=std::get_if<WifiResult>(&result.data);fetch(!result.isCancelled&&wifi&&wifi->connected,true);});
 }
 void HomeActivity::activateCarousel(int row){
   using namespace pocketCarousel;
@@ -102,7 +120,7 @@ void HomeActivity::activateCarousel(int row){
       else{const int now=(today.tm_year+1900)*12+today.tm_mon;calendarOffset_=shiftMonth(now+calendarOffset_,row==0?-1:1)-now;}
       requestUpdate();return;
     }
-    case Weather:if(row==0)pocket(2);else if(row==1)pocket(8);else onFileTransferOpen();return;
+    case Weather:if(row==0)pocket(2);else if(row==1)pocket(8);else updateCarouselWeather();return;
     case Games:pocket(row==0?7:row==1?6:5);return;
     case Tools:
       switch(row){
@@ -125,9 +143,10 @@ void HomeActivity::loopCarousel(){
     return;
   }
   if(mappedInput.wasReleased(B::Back)){
-    carouselState_.back();requestUpdate();return;
+    {RenderLock lock;carouselState_.back();}requestUpdate();return;
   }
   if(mappedInput.wasReleased(B::Confirm)){activateCarousel(carouselState_.row(carouselCount()));return;}
+  RenderLock lock;
   if(mappedInput.wasReleased(B::Left)||mappedInput.wasReleased(B::Right)){
     const int d=mappedInput.wasReleased(B::Left)?-1:1;
     if(carouselState_.quick)carouselState_.stepRow(d,carouselCount());
@@ -151,7 +170,8 @@ void HomeActivity::renderCarousel(){
   const int count=carouselCount(),sel=carouselState_.row(count);
   const auto p=carouselState_.page;
   const bool quick=carouselState_.quick;
-  const bool cards=homeWidgets_.theme==calmDashboard::MenuTheme::Cards;
+  const bool cards=homeWidgets_.theme==calmDashboard::MenuTheme::Cards||(!quick&&p==Games);
+  const bool coverFocus=homeWidgets_.theme==calmDashboard::MenuTheme::CoverFocus;
   GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},quick?local("ตั้งค่าด่วน","Quick settings"):title(p),nullptr,false);
   auto centered=[&](const char* s,int font=UI_10_FONT_ID){
     const int h=renderer.getLineHeight(font);
@@ -160,7 +180,7 @@ void HomeActivity::renderCarousel(){
   };
   const int minRow=std::max(38,lh+10);
   if(!quick&&p==Books&&!recentBooks.empty()){
-    const int coverH=std::min(240,std::max(0,bottom-y-count*minRow-2*(small+6)-lh-15));
+    const int coverH=std::min(coverFocus?300:240,std::max(0,bottom-y-count*minRow-2*(small+6)-lh-15));
     if(coverH>=70){
       auto& b=recentBooks.front();
       if(!recentsLoaded){bool loading=false;Rect popup{};loadGridCover(b,226,loading,popup);recentsLoaded=true;if(loading){requestUpdate();return;}}
@@ -191,7 +211,16 @@ void HomeActivity::renderCarousel(){
     tm today{};
     if(dateNow(today)){
       const int serial=shiftMonth((today.tm_year+1900)*12+today.tm_mon,calendarOffset_),year=serial/12,month=serial%12+1;
-      char buf[64];snprintf(buf,sizeof(buf),"%02d / %d %s",month,year+(calendarBE_?543:0),calendarBE_?"BE":"CE");
+      char buf[96];
+      const char* enMonths[]={"January","February","March","April","May","June","July","August","September","October","November","December"};
+      const char* thMonths[]={"มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"};
+      const char* daysLong[]={"Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"};
+      const char* daysThai[]={"วันอาทิตย์","วันจันทร์","วันอังคาร","วันพุธ","วันพฤหัสบดี","วันศุกร์","วันเสาร์"};
+      if(bottom-y-count*minRow>=6*(small+4)+3*lh+36){
+        snprintf(buf,sizeof(buf),"%02d",today.tm_mday);smartSleep::renderLargeClock(renderer,buf,x,y,width,52);y+=56;
+        centered(I18N.getLanguage()==Language::TH?daysThai[today.tm_wday]:daysLong[today.tm_wday]);
+      }
+      snprintf(buf,sizeof(buf),"%s %d",I18N.getLanguage()==Language::TH?thMonths[month-1]:enMonths[month-1],year+(calendarBE_?543:0));
       centered(buf,UI_12_FONT_ID);
       const int cell=std::min(width/7,std::max(0,(bottom-y-count*minRow-small-12)/6));
       if(cell>=small+2){
@@ -210,23 +239,29 @@ void HomeActivity::renderCarousel(){
       }
     }else centered(tr(STR_POCKET_SET_CLOCK));
   }else if(!quick&&p==Weather){
-    const int end=bottom-count*minRow-8;
+    const int end=bottom-count*minRow-8-(weatherNotice_.empty()?0:small+5);
     if(end>y+small*3){smartSleep::renderForecast(renderer,y,end);y=end+5;}
+    if(!weatherNotice_.empty())centered(weatherNotice_.c_str());
   }
   // Every row is reachable, even with larger Thai fonts or small safe areas.
   const int rh=std::max(minRow,std::min(p==Games&&!quick?100:58,(bottom-y)/std::max(1,count)));
   const int visible=std::max(1,(bottom-y)/rh);
   const int first=std::max(0,std::min(sel-visible/2,count-visible));
   if(first>0||first+visible<count){
-    // Scroll position indicated by the common page footer, without extra widgets.
+    const int rail=std::max(1,bottom-y),thumb=std::max(3,rail*std::min(visible,count)/count);
+    renderer.fillRect(x+width+3,y+(rail-thumb)*first/std::max(1,count-visible),2,thumb,true);
   }
   for(int i=first;i<count&&i<first+visible&&y+rh<=bottom;++i,y+=rh){
     const bool active=i==sel;
     if(cards)renderer.drawRoundedRect(x,y+1,width,rh-3,active?2:1,5,true);
     else if(active)renderer.fillRect(x,y+1,width,rh-3,true);
     const bool ink=cards||!active;
-    const int tx=x+10+(cards?4:0);
-    const auto label=renderer.truncatedText(UI_12_FONT_ID,carouselLabel(i),width-34);
+    const bool gameIcon=!quick&&p==Games&&rh>=40&&width>=150;
+    if(gameIcon)companionMenu::icon(renderer,i==0?Icon::Grid:i==1?Icon::Cards:Icon::Game,x+13,y+(rh-32)/2);
+    const int tx=x+(gameIcon?55:10+(cards?4:0));
+    std::string text=carouselLabel(i);
+    if(quick&&i==0)text+=SETTINGS.screenInverted?"  ON":"  OFF";
+    const auto label=renderer.truncatedText(UI_12_FONT_ID,text.c_str(),x+width-20-tx);
     renderer.drawText(UI_12_FONT_ID,tx,y+(rh-lh)/2,label.c_str(),ink,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
     if(cards&&active)renderer.fillRect(x+3,y+7,3,rh-14,true);
     if(active){const int ax=x+width-12,ay=y+rh/2;renderer.drawLine(ax-4,ay-5,ax+1,ay,ink);renderer.drawLine(ax+1,ay,ax-4,ay+5,ink);}
