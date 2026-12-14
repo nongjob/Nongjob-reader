@@ -12,8 +12,12 @@ struct State {
   int pageCount()const{return personal?3+int(daily)+int(games):Count;}
   int pageAt(int i)const{
     if(!personal)return wrap(i,Count);
-    if(i<=0)return Books;if(i==1)return Calendar;
-    int n=2;if(daily){if(i==n)return Bible;++n;}if(games&&i==n)return Games;return Tools;
+    if(i<=0)return Books;
+    if(i==1)return Calendar;
+    int n=2;
+    if(daily){if(i==n)return Bible;++n;}
+    if(games&&i==n)return Games;
+    return Tools;
   }
   int pageIndex()const{for(int i=0;i<pageCount();++i)if(pageAt(i)==page)return i;return 0;}
   static constexpr int wrap(int n,int count){return count>0?(n%count+count)%count:0;}

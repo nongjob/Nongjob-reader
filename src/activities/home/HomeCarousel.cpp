@@ -238,7 +238,12 @@ void HomeActivity::renderCarousel(){
       centered(personal::packName(contentPack_),UI_12_FONT_ID);
       companionMenu::icon(renderer,contentPack_==personal::Pack::Tarot?Icon::Cards:Icon::Book,x+(width-32)/2,y+5);y+=48;
       const auto path=std::string("/content/")+personal::packFolder(contentPack_)+"/index.txt";
-      centered(Storage.exists(path.c_str())?local("อ่านแบบออฟไลน์","Offline content"):local("ติดตั้งชุดข้อมูลบน SD Card","Install content on SD Card"));
+      if(!verseReady_){verseReady_=true;personal::daily(contentPack_,dailyLabel_,dailyText_);}
+      if(!dailyLabel_.empty()&&!dailyText_.empty()){
+        centered(dailyLabel_.c_str(),UI_12_FONT_ID);
+        const int n=std::max(0,std::min(4,(bottom-y-2*minRow)/(lh+5)));
+        if(n)for(const auto& line:renderer.wrappedText(UI_12_FONT_ID,dailyText_.c_str(),width-12,n))centered(line.c_str(),UI_12_FONT_ID);
+      }else centered(Storage.exists(path.c_str())?local("ตรวจสอบชุดข้อมูล","Check content files"):local("ติดตั้งชุดข้อมูลบน SD Card","Install content on SD Card"));
     }
   }else if(!quick&&p==Bible){
     if(!verseReady_){carouselVerse_.loadDaily();verseReady_=true;}

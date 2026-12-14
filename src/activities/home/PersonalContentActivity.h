@@ -3,6 +3,7 @@
 #include "PersonalContent.h"
 class PersonalContentActivity final:public Activity{
   personal::Pack pack_;
+  int count_=0,windowFirst_=-1;
   std::vector<personal::Entry> entries_;
   std::string title_,text_;
   int selected_=0,page_=0,pages_=1;

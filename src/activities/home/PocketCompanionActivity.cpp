@@ -1,4 +1,5 @@
 #include "PocketCompanionActivity.h"
+#include "PersonalContent.h"
 #include "CompanionMenuUi.h"
 #include "DictionaryLookupActivity.h"
 #include <Memory.h>
@@ -189,6 +190,8 @@ void PocketCompanionActivity::render(RenderLock&&){
       snprintf(buf,sizeof(buf),"%s %d",th?thMonths[month-1]:enMonths[month-1],year+(be?543:0));
       UITheme::drawCenteredWrappedText(renderer,Rect{content.x+6,y,content.width-12,big+10},UI_12_FONT_ID,buf,1);
       y+=big+16;
+      const auto prefs=smartSleep::loadPreferences();
+      if(prefs.dualEra&&y+lh<bottom){snprintf(buf,sizeof(buf),"%d CE / %d BE",year,year+543);center(buf);}
       const int cell=std::min((content.width-20)/7,std::max(1,(bottom-y-lh-12)/7)),x=content.x+(content.width-cell*7)/2;
       const char* enDays[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
       const char* thDays[]={"อา","จ","อ","พ","พฤ","ศ","ส"};
@@ -204,9 +207,10 @@ void PocketCompanionActivity::render(RenderLock&&){
         if(today&&cell>6)renderer.fillRect(xx+2,yy+2,cell-4,cell-4,true);
         snprintf(buf,sizeof(buf),"%d",d);
         renderer.drawText(font,xx+(cell-renderer.getTextWidth(font,buf))/2,yy+(cell-renderer.getLineHeight(font))/2,buf,!today);
+        personal::Lunar lunar;if(cell>=lh+8&&personal::loadLunar(year,month,d,lunar)&&lunar.holy)renderer.fillRect(xx+cell-7,yy+3,3,3,!today);
       }
       y+=cell*6;
-      if(y+lh<=bottom)center(be?"BE":"CE");
+      if(y+lh<=bottom)center(th?"จุด = วันพระ (เมื่อมีข้อมูล)":"Dot = Uposatha (if data installed)");
     }
   } else if(view==View::Weather){
     smartSleep::renderForecast(renderer,top,bottom);

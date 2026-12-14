@@ -24,6 +24,8 @@ jobs:
         run: python3 test/test_bible_expansion.py
       - name: Validate Pocket Carousel navigation
         run: g++ -std=c++17 -Wall -Wextra -Werror test/pocket_carousel_test.cpp -o /tmp/pocket-carousel-test && /tmp/pocket-carousel-test
+      - name: Validate offline Personal Content Packs
+        run: python3 test/test_personal_content.py
       - name: Configure host regression tests
         run: cmake -S test -B build-reader-tests -DCMAKE_BUILD_TYPE=Release
       - name: Build focused reader tests

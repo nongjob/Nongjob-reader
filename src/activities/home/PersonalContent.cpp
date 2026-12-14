@@ -16,32 +16,54 @@ const char* packFolder(Pack p){
   const unsigned n=static_cast<unsigned>(p);return validPack(n)?names[n]:"";
 }
 static std::string root(Pack p){return std::string("/content/")+packFolder(p)+"/";}
-bool loadIndex(Pack p,std::vector<Entry>& entries){
-  entries.clear();if(p==Pack::None||p==Pack::Bible||!validPack(static_cast<unsigned>(p)))return false;
-  std::string raw;
-  if(!Storage.readFileToString("PACK",(root(p)+"index.txt").c_str(),maxIndex,raw))return false;
-  size_t pos=0;bool header=false;
-  while(pos<raw.size()){
-    const size_t end=raw.find('\n',pos);auto row=std::string_view(raw).substr(pos,end==std::string::npos?end:end-pos);
-    pos=end==std::string::npos?raw.size():end+1;if(!row.empty()&&row.back()=='\r')row.remove_suffix(1);
-    if(!header){if(row!="NJCONTENT1"){entries.clear();return false;}header=true;continue;}
-    if(row.empty())continue;
+// Validate and scan a bounded sorted index without allocating the full file.
+static int scan(Pack p,int first,int wanted,std::vector<Entry>* entries){
+  if(entries)entries->clear();
+  if(p==Pack::None||p==Pack::Bible||!validPack(static_cast<unsigned>(p)))return -1;
+  HalFile file;
+  if(!Storage.openFileForRead("PACK",(root(p)+"index.txt").c_str(),file))return -1;
+  if(file.size()>maxIndex){file.close();return -1;}
+  std::string line,last;line.reserve(192);bool header=false,ok=true;int count=0;
+  auto consume=[&](){
+    if(!line.empty()&&line.back()=='\r')line.pop_back();
+    if(!header){header=line=="NJCONTENT1";return header;}
+    if(line.empty())return true;
     std::string_view id,label;
-    if(entries.size()>=maxEntries||!parseIndex(row,id,label)){entries.clear();return false;}
-    for(const auto& e:entries)if(e.id==id){entries.clear();return false;}
-    entries.push_back({std::string(id),std::string(label)});
+    if(count>=maxEntries||!parseIndex(line,id,label)||(!last.empty()&&id<=last))return false;
+    last=std::string(id);
+    if(entries&&count>=first&&count-first<wanted)entries->push_back({std::string(id),std::string(label)});
+    ++count;return true;
+  };
+  char buf[512];size_t bytes=0;
+  while(ok){
+    const int n=file.read(buf,sizeof(buf));if(n<0){ok=false;break;}if(!n)break;
+    bytes+=static_cast<size_t>(n);if(bytes>maxIndex){ok=false;break;}
+    for(int i=0;i<n;++i){
+      const char ch=buf[i];if(ch=='\n'){ok=consume();line.clear();if(!ok)break;}
+      else if(line.size()>=194||ch=='\0'){ok=false;break;}
+      else line+=ch;
+    }
   }
-  return header&&!entries.empty();
+  if(ok&&!line.empty())ok=consume();
+  file.close();
+  if(!ok||!header||count==0){if(entries)entries->clear();return -1;}
+  return count;
+}
+int countIndex(Pack p){return scan(p,0,0,nullptr);}
+bool loadWindow(Pack p,int first,int count,std::vector<Entry>& entries){
+  if(first<0||count<1||count>24)return false;
+  const int total=scan(p,first,count,&entries);return total>first&&!entries.empty();
 }
 bool loadText(Pack p,const std::string& id,std::string& text){
   text.clear();if(p==Pack::None||p==Pack::Bible||!safeId(id))return false;
   return Storage.readFileToString("PACK",(root(p)+"text/"+id+".txt").c_str(),maxText,text)&&!text.empty();
 }
 bool daily(Pack p,std::string& label,std::string& text){
-  std::vector<Entry> entries;if(!loadIndex(p,entries))return false;
+  const int count=countIndex(p);if(count<=0)return false;
   time_t now=time(nullptr),rtc;if(halClock.utcNow(rtc)&&rtc>=1704067200)now=rtc;
   tm t{};unsigned seed=0;if(now>=1704067200&&localtime_r(&now,&t))seed=unsigned(t.tm_year+1900)*366u+unsigned(t.tm_yday);
-  const auto& e=entries[seed%entries.size()];label=e.label;return loadText(p,e.id,text);
+  std::vector<Entry> entries;if(!loadWindow(p,seed%static_cast<unsigned>(count),1,entries))return false;
+  const auto& e=entries.front();label=e.label;return loadText(p,e.id,text);
 }
 bool loadLunar(int year,int month,int day,Lunar& out){
   if(year<2000||year>2099||month<1||month>12||day<1||day>31)return false;
@@ -53,6 +75,7 @@ bool loadLunar(int year,int month,int day,Lunar& out){
     pos=end==std::string::npos?raw.size():end+1;if(!row.empty()&&row.back()=='\r')row.remove_suffix(1);
     Lunar value;if(lunar(row,day,value)){if(found)return false;found=true;result=value;}
   }
-  if(found)out=result;return found;
+  if(found)out=result;
+  return found;
 }
 }

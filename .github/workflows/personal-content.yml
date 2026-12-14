@@ -1,0 +1,26 @@
+name: Personal Content Packs
+on:
+  push:
+    paths:
+      - scripts/build_personal_content.py
+      - test/test_personal_content.py
+      - .github/workflows/personal-content.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  starter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test offline pack builder
+        run: python3 test/test_personal_content.py
+      - name: Build original content and pinned Thai discourse sample
+        run: python3 scripts/build_personal_content.py personal-sd --include-sutta-sample
+      - name: Verify output manifest
+        run: cd personal-sd && sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nongjob-personal-sd
+          path: personal-sd/
+          if-no-files-found: error
