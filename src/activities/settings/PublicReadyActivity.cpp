@@ -52,15 +52,23 @@ bool PublicReadyActivity::exportReport(){
   std::string verify;return Storage.readFileToString("HEALTH",reportPath,sizeof(buf),verify)&&verify==buf;
 }
 void PublicReadyActivity::complete(){
+  RenderLock lock;
   // First-run Back is an explicit skip; save neutral preferences only for a
   // genuinely fresh SD. Existing users can leave without changing anything.
-  if(first_&&!smartSleep::savePreferences(prefs_)){failed_=true;first_=false;requestUpdate();return;}
-  finish();
+  if(first_&&!smartSleep::savePreferences(prefs_)){failed_=true;requestUpdate();return;}
+  lock.unlock();finish();
 }
 void PublicReadyActivity::choose(){
+  RenderLock lock;
   if(view_==View::Profile){
     auto next=prefs_;publicReady::applyProfile(next,static_cast<publicReady::Profile>(selected_));
-    if(first_||smartSleep::savePreferences(next)){prefs_=next;failed_=false;view_=View::Menu;selected_=2;}
+    if(first_||smartSleep::savePreferences(next)){
+      prefs_=next;failed_=false;
+      if(!first_&&next.contentPack!=personal::Pack::Bible&&SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE){
+        SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;failed_=!SETTINGS.saveToFile();
+      }
+      view_=View::Menu;selected_=2;
+    }
     else failed_=true;
     requestUpdate();return;
   }
@@ -70,24 +78,24 @@ void PublicReadyActivity::choose(){
     if(!armed_){armed_=true;requestUpdate();return;}
     auto next=publicReady::neutral();
     failed_=!smartSleep::savePreferences(next);
-    if(!failed_){prefs_=next;if(SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE)SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;SETTINGS.saveToFile();view_=View::Menu;selected_=5;first_=false;}
+    if(!failed_){prefs_=next;if(SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE){SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;failed_=!SETTINGS.saveToFile();}view_=View::Menu;selected_=5;first_=false;}
     armed_=false;requestUpdate();return;
   }
   switch(selected_){
-    case 0:if(auto a=makeUniqueNoThrow<LanguageSelectActivity>(renderer,mappedInput))startActivityForResult(std::move(a),nullptr);return;
-    case 1:if(auto a=makeUniqueNoThrow<TimezonePickerActivity>(renderer,mappedInput))startActivityForResult(std::move(a),nullptr);return;
+    case 0:lock.unlock();if(auto a=makeUniqueNoThrow<LanguageSelectActivity>(renderer,mappedInput))startActivityForResult(std::move(a),nullptr);return;
+    case 1:lock.unlock();if(auto a=makeUniqueNoThrow<TimezonePickerActivity>(renderer,mappedInput))startActivityForResult(std::move(a),nullptr);return;
     case 2:view_=View::Profile;selected_=1;break;
     case 3:view_=View::Health;exported_=false;failed_=false;snapshot();break;
     case 4:view_=View::Help;break;
     case 5:view_=View::Recovery;armed_=false;break;
-    case 6:complete();return;
+    case 6:lock.unlock();complete();return;
   }
   requestUpdate();
 }
 void PublicReadyActivity::loop(){
   using B=MappedInputManager::Button;
   if(mappedInput.wasReleased(B::Back)){
-    if(view_==View::Menu){complete();return;}
+    if(view_==View::Menu){if(failed_&&first_){finish();return;}complete();return;}
     {RenderLock lock;selected_=view_==View::Profile?2:view_==View::Health?3:view_==View::Help?4:5;view_=View::Menu;armed_=false;failed_=false;}requestUpdate();return;
   }
   if(mappedInput.wasReleased(B::Confirm)){choose();return;}
@@ -132,7 +140,7 @@ void PublicReadyActivity::render(RenderLock&&){
       const bool active=i==selected_;if(active)renderer.fillRect(x,y,w,rows.height-3,true);
       UITheme::drawCenteredWrappedText(renderer,Rect{x+8,y,w-16,rows.height-3},UI_12_FONT_ID,view_==View::Profile?profileName(i):menu[i],2,!active);
     }
-    UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2,w,2*sm},UI_10_FONT_ID,failed_?loc("บันทึกไม่ได้ | Back ออก","Save failed | Back exit"):first_?loc("ตั้งค่าหรือกด Back เพื่อข้าม","Set up or press Back to skip"):loc("ไม่ลบไฟล์หนังสือ","Book files are preserved"),2);
+    UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2,w,2*sm},UI_10_FONT_ID,failed_?loc("บันทึกไม่ได้ | OK ลองใหม่ / Back ออก","Save failed | OK retry / Back exit"):first_?loc("ตั้งค่าหรือกด Back เพื่อข้าม","Set up or press Back to skip"):loc("ไม่ลบไฟล์หนังสือ","Book files are preserved"),2);
   }
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();

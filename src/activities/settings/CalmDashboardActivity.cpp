@@ -11,7 +11,7 @@
 #include <Memory.h>
 
 namespace {
-constexpr int count=22;
+constexpr int count=23;
 constexpr int sleepCount=static_cast<int>(personal::SleepStyle::Count),verseCount=static_cast<int>(personal::VerseStyle::Count),studioCount=sleepCount+verseCount;
 const char* studioName(int n){return n<sleepCount?smartSleep::sleepStyleName(static_cast<personal::SleepStyle>(n)):smartSleep::verseStyleName(static_cast<personal::VerseStyle>(n-sleepCount));}
 using Style=calmDashboard::CarouselStyle;
@@ -59,7 +59,8 @@ void CalmDashboardActivity::change(){
   if(selected_==19){studio_=true;studioPreview_=false;studioIndex_=SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE?sleepCount+static_cast<int>(prefs_.verseStyle):static_cast<int>(prefs_.sleepStyle);requestUpdate();return;}
   auto candidate=prefs_;
   if(selected_==0){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;requestUpdate();return;}
-  if(selected_==20)candidate.shuffleSleep=!candidate.shuffleSleep;
+  if(selected_==22)candidate.today=!candidate.today;
+  else if(selected_==20)candidate.shuffleSleep=!candidate.shuffleSleep;
   else if(selected_==17){
     contentIndex_=static_cast<int>(prefs_.contentPack);contentPicker_=true;failed_=false;
     for(int i=0;i<static_cast<int>(personal::Pack::Count);++i)contentStatus_[i]=personal::packStatus(static_cast<personal::Pack>(i));
@@ -147,12 +148,13 @@ void CalmDashboardActivity::render(RenderLock&&){
     const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();return;
   }
-  const char* labels[]={I18N.getLanguage()==Language::TH?"ชุดธีมสำเร็จรูป":"Theme packs",tr(STR_CLOCK),tr(STR_CALM_DATE),tr(STR_BATTERY),tr(STR_POCKET_WEATHER),tr(STR_DAILY_VERSE),tr(STR_READING_GOAL),tr(STR_POCKET_CALENDAR),tr(STR_BIBLE_PLAN_TRACKER),tr(STR_DARK),tr(STR_CALM_ERA),tr(STR_CALM_HOME),tr(STR_PREVIEW),tr(STR_CALM_COVER),tr(STR_CALM_MENU_THEME),tr(STR_CALM_PRESET),I18N.getLanguage()==Language::TH?"หน้าหลัก Carousel":"Carousel home",I18N.getLanguage()==Language::TH?"ชุดเนื้อหารายวัน":"Daily content pack",I18N.getLanguage()==Language::TH?"แสดงหน้าเกม":"Show games page","Screensaver Studio",I18N.getLanguage()==Language::TH?"สุ่มหน้าพักจอ":"Shuffle screensaver",I18N.getLanguage()==Language::TH?"เริ่มต้นและช่วยเหลือ":"Getting started & support"};
+  const char* labels[]={I18N.getLanguage()==Language::TH?"ชุดธีมสำเร็จรูป":"Theme packs",tr(STR_CLOCK),tr(STR_CALM_DATE),tr(STR_BATTERY),tr(STR_POCKET_WEATHER),tr(STR_DAILY_VERSE),tr(STR_READING_GOAL),tr(STR_POCKET_CALENDAR),tr(STR_BIBLE_PLAN_TRACKER),tr(STR_DARK),tr(STR_CALM_ERA),tr(STR_CALM_HOME),tr(STR_PREVIEW),tr(STR_CALM_COVER),tr(STR_CALM_MENU_THEME),tr(STR_CALM_PRESET),I18N.getLanguage()==Language::TH?"หน้าหลัก Carousel":"Carousel home",I18N.getLanguage()==Language::TH?"ชุดเนื้อหารายวัน":"Daily content pack",I18N.getLanguage()==Language::TH?"แสดงหน้าเกม":"Show games page","Screensaver Studio",I18N.getLanguage()==Language::TH?"สุ่มหน้าพักจอ":"Shuffle screensaver",I18N.getLanguage()==Language::TH?"เริ่มต้นและช่วยเหลือ":"Getting started & support",I18N.getLanguage()==Language::TH?"แสดงหน้า Today":"Show Today page"};
   const int rows=std::max(1,(bottom-top)/rh),first=std::max(0,std::min(selected_-rows/2,count-rows));
   auto yes=[](bool v){return v?tr(STR_ENABLED):tr(STR_DISABLED);};
   for(int i=first;i<count&&i<first+rows;++i){
     std::string text=labels[i];
-    if(i==20){text+=": ";text+=yes(prefs_.shuffleSleep);}
+    if(i==22){text+=": ";text+=yes(prefs_.today);}
+    else if(i==20){text+=": ";text+=yes(prefs_.shuffleSleep);}
     else if(i==19){text+=": ";text+=SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE?smartSleep::verseStyleName(prefs_.verseStyle):smartSleep::sleepStyleName(prefs_.sleepStyle);}
     else if(i==17){text+=": ";text+=personal::packName(prefs_.contentPack);}
     else if(i==18){text+=": ";text+=yes(prefs_.games);}

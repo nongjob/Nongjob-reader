@@ -27,7 +27,7 @@ struct Preferences {
   personal::Pack contentPack=personal::Pack::Bible;
   personal::SleepStyle sleepStyle=personal::SleepStyle::Dashboard;
   personal::VerseStyle verseStyle=personal::VerseStyle::Devotion;
-  bool games=true,dualEra=true;
+  bool games=true,dualEra=true,today=true;
   bool shuffleSleep=false;
   CarouselStyle carouselStyle=CarouselStyle::Soft;
   bool has(uint16_t flag)const{return (mask&flag)!=0;}

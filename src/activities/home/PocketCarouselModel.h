@@ -8,13 +8,13 @@ struct State {
   std::array<int,Count> selected{};
   bool quick=false,chooser=false;
   int quickSelected=0,chooseSelected=0;
-  bool personal=false,daily=true,games=true;
-  int pageCount()const{return personal?3+int(daily)+int(games):Count;}
+  bool personal=false,daily=true,games=true,today=true;
+  int pageCount()const{return personal?2+int(today)+int(daily)+int(games):Count;}
   int pageAt(int i)const{
     if(!personal)return wrap(i,Count);
     if(i<=0)return Books;
-    if(i==1)return Calendar;
-    int n=2;
+    int n=1;
+    if(today){if(i==n)return Calendar;++n;}
     if(daily){if(i==n)return Bible;++n;}
     if(games&&i==n)return Games;
     return Tools;

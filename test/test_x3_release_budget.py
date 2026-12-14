@@ -8,6 +8,6 @@ def log(ram=68440,flash=5185501):
 class Budget(unittest.TestCase):
     def test_pass(self):self.assertEqual(m.verify(log())["Flash"]["used"],5185501)
     def test_fail(self):
-        for s in ("",log(ram=81921),log(flash=5570561),log().replace("327680","327681")):
+        for s in ("",log().split("Flash: [========]")[0],log(ram=81921),log(flash=5570561),log().replace("327680","327681")):
             with self.assertRaises(ValueError):m.verify(s)
 if __name__=="__main__":unittest.main()

@@ -6,7 +6,7 @@ Target: Xteink X3. Branch: feature/pocket-companion. This is NOT a Stable releas
 1. Back up the entire SD card, including hidden .crosspoint. Keep a known-good firmware file (Build #74).
 2. Download xteink-x3-firmware from a successful Build Xteink X3 run; unzip and use the device's existing SD firmware update process. Do not format the SD card or use firmware for another board.
 3. Optional: merge content/ and calendar/ from the Personal Content Packs artifact into SD root. Keep /bible and all existing books. Existing Bible Expansion V2 still works; no font files are distributed by this pack.
-4. Fresh setup offers language, timezone, profiles and a guide. Back skips. Existing settings remain. Tools > Getting started & support (or Settings > Display > Calm settings) reopens it.
+4. Fresh setup offers language, timezone, profiles and a guide. Pure Reader keeps Books and Tools visible, with Today, Daily and Games hidden. These pages can be enabled later in Calm settings. Back skips. Existing settings remain. Tools > Getting started & support (or Settings > Display > Calm settings) reopens it.
 5. Device health shows index presence, not verification of all data. OK exports /.crosspoint/nongjob-health.txt (no identifiers or personal reading content). The write/read-back confirms only this small file, not the whole card.
 6. Recovery resets Personal Edition preferences only; confirmation required. It does not erase books, positions, Wi-Fi or general settings. Full rollback: reinstall #74 using the existing update process; restore SD backup if necessary.
 

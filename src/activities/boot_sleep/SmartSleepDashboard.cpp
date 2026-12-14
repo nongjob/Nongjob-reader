@@ -151,6 +151,12 @@ const char* description(int code) {
 
 calmDashboard::Preferences loadPreferences(){
   calmDashboard::Preferences p;
+  // A genuinely fresh installation defaults to neutral. Existing preferences
+  // and older installations with settings.json keep their former behavior.
+  if(!Storage.exists(PREFS)&&!Storage.exists("/.crosspoint/settings.json")){
+    p.contentPack=personal::Pack::None;p.games=false;
+    p.mask=calmDashboard::Clock|calmDashboard::Date|calmDashboard::Battery;
+  }
   JsonDocument d;
   if(readJson(PREFS,d)&&d["version"]==1&&d["mask"].is<uint16_t>()){
     calmDashboard::Preferences q;
@@ -162,7 +168,7 @@ calmDashboard::Preferences loadPreferences(){
     q.contentPack=static_cast<personal::Pack>(personal::validPack(pack)?pack:1u);
     q.sleepStyle=static_cast<personal::SleepStyle>(personal::validSleep(sl)?sl:0u);
     q.verseStyle=static_cast<personal::VerseStyle>(personal::validVerse(vs)?vs:0u);
-    q.games=d["games"]|true;q.dualEra=d["dualEra"]|true;q.shuffleSleep=d["shuffleSleep"]|false;
+    q.games=d["games"]|true;q.dualEra=d["dualEra"]|true;q.today=d["today"]|true;q.shuffleSleep=d["shuffleSleep"]|false;
     if(q.valid())p=q;
   }
   return p;
@@ -170,7 +176,7 @@ calmDashboard::Preferences loadPreferences(){
 bool savePreferences(const calmDashboard::Preferences& p){
   if(!p.valid())return false;
   JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;d["carousel"]=p.carousel;d["carouselStyle"]=static_cast<unsigned>(p.carouselStyle);d["menuTheme"]=static_cast<unsigned>(p.menuTheme);
-  d["contentPack"]=static_cast<unsigned>(p.contentPack);d["sleepStyle"]=static_cast<unsigned>(p.sleepStyle);d["verseStyle"]=static_cast<unsigned>(p.verseStyle);d["games"]=p.games;d["dualEra"]=p.dualEra;d["shuffleSleep"]=p.shuffleSleep;
+  d["contentPack"]=static_cast<unsigned>(p.contentPack);d["sleepStyle"]=static_cast<unsigned>(p.sleepStyle);d["verseStyle"]=static_cast<unsigned>(p.verseStyle);d["games"]=p.games;d["dualEra"]=p.dualEra;d["today"]=p.today;d["shuffleSleep"]=p.shuffleSleep;
   return writeJson(PREFS,d);
 }
 namespace {

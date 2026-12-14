@@ -22,10 +22,11 @@ int main(){
   assert(Rows::make(0,4,0,62,40).count==0);
   auto prefs=publicReady::neutral();assert(prefs.valid()&&prefs.contentPack==personal::Pack::None&&!prefs.games);
   publicReady::applyProfile(prefs,publicReady::Profile::Bible);assert(prefs.valid()&&prefs.contentPack==personal::Pack::Bible&&prefs.has(calmDashboard::Verse));
-  publicReady::applyProfile(prefs,publicReady::Profile::Reader);assert(!prefs.carousel&&!prefs.games&&prefs.contentPack==personal::Pack::None);
+  publicReady::applyProfile(prefs,publicReady::Profile::Reader);assert(prefs.carousel&&!prefs.today&&!prefs.games&&prefs.contentPack==personal::Pack::None);
   publicReady::applyProfile(prefs,publicReady::Profile::Full);assert(prefs.carousel&&prefs.games&&prefs.contentPack==personal::Pack::None);
   State p;p.personal=true;assert(p.pageCount()==5&&p.pageAt(1)==Calendar&&p.pageAt(2)==Bible);
   p.daily=false;p.games=false;assert(p.pageCount()==3&&p.pageAt(2)==Tools);
+  p.today=false;assert(p.pageCount()==2&&p.pageAt(1)==Tools);p.stepPage(1);assert(p.page==Tools);p.stepPage(1);assert(p.page==Books);p.today=true;
   p.stepPage(-1);assert(p.page==Tools);p.openChooser();assert(p.row(p.pageCount())==2);p.stepRow(1,p.pageCount());p.choosePage();assert(p.page==Books);
   std::string_view id,label;assert(personal::parseIndex("card-01|The Fool",id,label)&&id=="card-01");
   assert(!personal::parseIndex("../bad|Bad",id,label)&&!personal::parseIndex("a|b|c",id,label));

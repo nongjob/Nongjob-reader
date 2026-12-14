@@ -7,9 +7,12 @@ import json
 
 def verify(log):
     clean=re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]","",log)
+    # Ignore the bootloader's earlier Flash report: the final app report
+    # must contain both RAM and Flash in the correct order.
+    app=clean[clean.rfind("RAM:"):] if "RAM:" in clean else ""
     values={}
     for name in ("RAM","Flash"):
-        hits=re.findall(rf"{name}:\s*\[[^\]]*\]\s*[0-9.]+%\s*\(used\s+(\d+)\s+bytes\s+from\s+(\d+)\s+bytes\)",clean)
+        hits=re.findall(rf"{name}:\s*\[[^\]]*\]\s*[0-9.]+%\s*\(used\s+(\d+)\s+bytes\s+from\s+(\d+)\s+bytes\)",app)
         if not hits: raise ValueError(f"Missing final {name} size report")
         values[name]=tuple(map(int,hits[-1]))
     for name,limit,capacity in (("RAM",25,327680),("Flash",85,6553600)):
