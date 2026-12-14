@@ -4,9 +4,10 @@
 class CalmDashboardActivity final:public Activity{
   calmDashboard::Preferences prefs_;
   int selected_=0,preset_=0;
-  bool preview_=false,failed_=false,packPicker_=false;
+  bool preview_=false,failed_=false,packPicker_=false,packPreview_=false;
   int pack_=0;
   void applyPack();
+  void renderPackPreview();
   void change();
  public:
   CalmDashboardActivity(GfxRenderer& r,MappedInputManager& i):Activity("CalmDashboard",r,i){}

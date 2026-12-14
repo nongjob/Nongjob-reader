@@ -5,6 +5,7 @@
 #include "activities/boot_sleep/SmartSleepDashboard.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "activities/home/CompanionMenuUi.h"
 
 namespace {
 constexpr int count=17;
@@ -43,7 +44,7 @@ void CalmDashboardActivity::applyPack(){
     prefs_=candidate;preset_=p.widget;
     SETTINGS.uiTheme=p.system;
     if(p.style>=0&&SETTINGS.slideSwitchAction!=CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)SETTINGS.screenInverted=p.dark;
-    SETTINGS.saveToFile();UITheme::getInstance().reload();packPicker_=false;
+    SETTINGS.saveToFile();UITheme::getInstance().reload();packPicker_=false;packPreview_=false;
   }
   requestUpdate();
 }
@@ -65,9 +66,17 @@ void CalmDashboardActivity::change(){
 }
 void CalmDashboardActivity::loop(){
   using B=MappedInputManager::Button;
+  if(packPreview_){
+    if(mappedInput.wasReleased(B::Back)){packPreview_=false;requestUpdate();return;}
+    if(mappedInput.wasReleased(B::Confirm)){applyPack();return;}
+    if(mappedInput.wasReleased(B::NavPrevious))pack_=(pack_+packCount-1)%packCount;
+    else if(mappedInput.wasReleased(B::NavNext))pack_=(pack_+1)%packCount;
+    else return;
+    requestUpdate();return;
+  }
   if(packPicker_){
     if(mappedInput.wasReleased(B::Back)){packPicker_=false;requestUpdate();return;}
-    if(mappedInput.wasReleased(B::Confirm)){applyPack();return;}
+    if(mappedInput.wasReleased(B::Confirm)){packPreview_=true;requestUpdate();return;}
     if(mappedInput.wasReleased(B::NavPrevious))pack_=(pack_+packCount-1)%packCount;
     else if(mappedInput.wasReleased(B::NavNext))pack_=(pack_+1)%packCount;
     else return;
@@ -83,6 +92,7 @@ void CalmDashboardActivity::loop(){
   else if(mappedInput.wasReleased(B::NavNext)){selected_=(selected_+1)%count;requestUpdate();}
 }
 void CalmDashboardActivity::render(RenderLock&&){
+  if(packPreview_){renderPackPreview();return;}
   if(preview_){smartSleep::renderPreview(renderer,prefs_);renderer.displayBuffer();return;}
   renderer.clearScreen();
   const auto& m=UITheme::getInstance().getMetrics();const auto area=UITheme::getInstance().getContentArea(renderer);
@@ -99,7 +109,7 @@ void CalmDashboardActivity::render(RenderLock&&){
       renderer.drawText(UI_12_FONT_ID,x+12,y+4,packs[i].name);
       if(row>=body+lh+12)renderer.drawText(UI_10_FONT_ID,x+12,y+body+7,packs[i].description);
     }
-    const auto pos=std::to_string(pack_+1)+"/"+std::to_string(packCount)+"  |  "+tr(STR_SELECT);
+    const auto pos=std::to_string(pack_+1)+"/"+std::to_string(packCount)+"  |  "+tr(STR_PREVIEW);
     renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,failed_?tr(STR_POCKET_SAVE_ERROR):pos.c_str());
     const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();return;
@@ -121,6 +131,58 @@ void CalmDashboardActivity::render(RenderLock&&){
   }
   renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,failed_?tr(STR_POCKET_SAVE_ERROR):tr(STR_CALM_SLEEP_HINT));
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
+  renderer.displayBuffer();
+}
+
+void CalmDashboardActivity::renderPackPreview(){
+  // Preview is a monochrome sample, not a mutation of the global theme.
+  // Night previews reverse the sample panel only; no SD write until Apply.
+  renderer.clearScreen();
+  const auto& m=UITheme::getInstance().getMetrics();
+  const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
+  const auto& p=packs[pack_];
+  const bool th=I18N.getLanguage()==Language::TH;
+  const int x=safe.x+16,w=safe.width-32,lh=renderer.getLineHeight(UI_10_FONT_ID),body=renderer.getLineHeight(UI_12_FONT_ID);
+  const int top=safe.y+m.topPadding+m.headerHeight+8,bottom=safe.y+safe.height-lh-8;
+  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),tr(STR_PREVIEW),nullptr,false);
+  int y=top;
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,body+4},UI_12_FONT_ID,p.name,1);y+=body+8;
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,lh+4},UI_10_FONT_ID,p.description,1);y+=lh+10;
+  const int panel=bottom-y-2*(lh+7);
+  if(panel>=120&&w>=120){
+    const bool dark=p.style==5,soft=p.style==0||p.menu==calmDashboard::MenuTheme::Cards,pixel=p.style==2,ink=p.style==4;
+    const int px=x+8,pw=w-16;
+    renderer.fillRect(px,y,pw,panel,dark);
+    renderer.drawRect(px,y,pw,panel,!dark);
+    int yy=y+10;
+    UITheme::drawCenteredWrappedText(renderer,Rect{px+5,yy,pw-10,body+4},UI_12_FONT_ID,th?"หนังสือของฉัน":"My books",1,!dark);yy+=body+12;
+    const int ch=std::max(25,std::min(p.style==3?160:122,panel-2*body-3*lh-58));
+    const int cw=std::max(18,ch*2/3),cx=px+(pw-cw)/2;
+    renderer.drawRect(cx,yy,cw,ch,2,!dark);
+    renderer.drawLine(cx+5,yy+ch/3,cx+cw-6,yy+ch/3,!dark);
+    renderer.drawLine(cx+5,yy+ch/3+7,cx+cw-6,yy+ch/3+7,!dark);
+    yy+=ch+6;
+    UITheme::drawCenteredWrappedText(renderer,Rect{px+5,yy,pw-10,lh+2},UI_10_FONT_ID,"42%",1,!dark);yy+=lh+6;
+    const int bw=pw-26,bx=px+13;
+    renderer.drawRect(bx,yy,bw,5,!dark);
+    if(pixel){const int step=std::max(3,bw/12);for(int i=0;i<bw*42/100;i+=step)renderer.fillRect(bx+1+i,yy+1,std::min(step-2,bw-2-i),3,!dark);}
+    else renderer.fillRect(bx+1,yy+1,(bw-2)*42/100,3,!dark);
+    yy+=12;
+    if(yy+body+8<=y+panel-6){
+      const int rh=body+8;
+      if(soft)renderer.drawRoundedRect(bx,yy,bw,rh,2,7,!dark);
+      else if(pixel)renderer.drawRect(bx,yy,bw,rh,2,!dark);
+      else if(ink)renderer.drawLine(bx,yy+rh,bx+bw,yy+rh,!dark);
+      else renderer.fillRect(bx,yy,bw,rh,!dark);
+      UITheme::drawCenteredWrappedText(renderer,Rect{bx,yy,bw,rh},UI_12_FONT_ID,tr(STR_CONTINUE_READING),1,(soft||pixel||ink)?!dark:dark);
+    }
+    y+=panel+6;
+  }
+  const auto pos=std::to_string(pack_+1)+"/"+std::to_string(packCount);
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,bottom-2*lh-6,w,lh+2},UI_10_FONT_ID,pos.c_str(),1);
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,bottom-lh-2,w,lh+2},UI_10_FONT_ID,failed_?tr(STR_POCKET_SAVE_ERROR):th?"OK ใช้ธีมนี้ | Back ยกเลิก":"OK apply | Back cancel",1);
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),th?"ใช้ธีม":"Apply",tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer();
 }

@@ -30,7 +30,7 @@ class HomeActivity final : public Activity {
     return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
   }
   smartSleep::HomeSnapshot homeWidgets_;
-  bool carousel_=false,verseReady_=false;
+  bool carousel_=false,verseReady_=false,forceCarouselRefresh_=false;
   calmDashboard::CarouselStyle carouselStyle_=calmDashboard::CarouselStyle::Soft;
   pocketCarousel::State carouselState_;
   DailyVerseSource carouselVerse_;

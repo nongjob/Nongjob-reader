@@ -6,16 +6,30 @@ enum Page { Books, Bible, Calendar, Weather, Games, Tools, Count };
 struct State {
   int page=Books;
   std::array<int,Count> selected{};
-  bool quick=false;
-  int quickSelected=0;
+  bool quick=false,chooser=false;
+  int quickSelected=0,chooseSelected=0;
   static constexpr int wrap(int n,int count){return count>0?(n%count+count)%count:0;}
   void stepPage(int direction){page=wrap(page+direction,Count);}
+  void openChooser(){quick=false;chooser=true;chooseSelected=page;}
+  void choosePage(){page=wrap(chooseSelected,Count);chooser=false;}
+  void openQuick(){chooser=false;quick=true;quickSelected=0;}
   void stepRow(int direction,int count){
-    int& row=quick?quickSelected:selected[page];
+    int& row=chooser?chooseSelected:quick?quickSelected:selected[page];
     row=wrap(row+direction,count);
   }
-  int row(int count)const{return std::clamp(quick?quickSelected:selected[page],0,std::max(0,count-1));}
-  void back(){if(quick)quick=false;else{page=Books;selected[Books]=0;}}
+  int row(int count)const{return std::clamp(chooser?chooseSelected:quick?quickSelected:selected[page],0,std::max(0,count-1));}
+  void back(){if(chooser)chooser=false;else if(quick)quick=false;else{page=Books;selected[Books]=0;}}
+};
+// Bounded viewport calculation: preserve at least one selectable row if
+// the viewport has room, and keep the selected item visible.
+struct Rows {
+  int first=0,count=0,height=0;
+  static constexpr Rows make(int available,int total,int selected,int preferred,int minimum){
+    if(available<=0||total<=0||minimum<=0)return {};
+    const int height=std::min(available,std::max(minimum,std::min(preferred,available/total)));
+    const int count=std::min(total,available/height);
+    return {std::clamp(selected-count/2,0,total-count),count,height};
+  }
 };
 inline constexpr int shiftMonth(int serial,int direction){return std::clamp(serial+direction,2000*12,2100*12-1);}
 }
