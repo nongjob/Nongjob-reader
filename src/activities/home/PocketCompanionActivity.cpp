@@ -25,7 +25,7 @@ void PocketCompanionActivity::loadScores(){
   std::string raw;JsonDocument d;
   if(!Storage.readFileToString("PKT",SCORES,2048,raw)||deserializeJson(d,raw))return;
   for(int i=0;i<3;++i) wins[i]=std::min<uint32_t>(d["wins"][i]|0u,999999u);
-  if(d["version"]!=1&&d["version"]!=2)return;
+  if(d["version"]!=1&&d["version"]!=2&&d["version"]!=3)return;
   auto readArray=[](JsonArrayConst data,auto& target){
     if(data.size()!=target.size())return false;
     for(size_t i=0;i<target.size();++i){if(!data[i].is<uint8_t>())return false;target[i]=data[i].as<uint8_t>();}
@@ -34,18 +34,28 @@ void PocketCompanionActivity::loadScores(){
   if(readArray(d["ox"].as<JsonArrayConst>(),ox.cells)&&ox.valid())oxReady=true;
   std::array<uint8_t,52> deck{};
   std::array<uint8_t,52> suits{};
-  const bool v2=d["version"]==2;
-  if(readArray(d["deck"].as<JsonArrayConst>(),deck)&&d["hits"].is<uint8_t>()&&d["stood"].is<bool>()&&
-     (!v2||readArray(d["suits"].as<JsonArrayConst>(),suits)))
-    bjReady=blackjack.restore(deck,d["hits"].as<uint8_t>(),d["stood"].as<bool>(),v2?&suits:nullptr);
+  const int version=d["version"]|0;
+  if(readArray(d["deck"].as<JsonArrayConst>(),deck)){
+    if(version==3&&readArray(d["suits"].as<JsonArrayConst>(),suits)){
+      const auto log=d["actions"].as<JsonArrayConst>();
+      std::array<uint8_t,56> actions{};
+      bool valid=d["actions"].is<JsonArray>()&&log.size()<=actions.size();
+      for(size_t i=0;valid&&i<log.size();++i){
+        if(!log[i].is<uint8_t>())valid=false;else actions[i]=log[i].as<uint8_t>();
+      }
+      if(valid)bjReady=blackjack.restoreActions(deck,suits,actions.data(),log.size());
+    }else if(version<3&&d["hits"].is<uint8_t>()&&d["stood"].is<bool>()&&
+      (version==1||readArray(d["suits"].as<JsonArrayConst>(),suits)))
+      bjReady=blackjack.restore(deck,d["hits"].as<uint8_t>(),d["stood"].as<bool>(),version==2?&suits:nullptr);
+  }
   std::array<uint8_t,81> cells{};
   if(readArray(d["sudoku"].as<JsonArrayConst>(),cells)&&d["variant"].is<uint8_t>())
     sudokuReady=sudoku.restore(d["variant"].as<uint8_t>(),cells);
 }
 void PocketCompanionActivity::saveScores(){
-  JsonDocument d;d["version"]=2;for(auto n:wins)d["wins"].add(n);
+  JsonDocument d;d["version"]=3;for(auto n:wins)d["wins"].add(n);
   if(oxReady)for(auto c:ox.cells)d["ox"].add(c);
-  if(bjReady){for(auto c:blackjack.deck)d["deck"].add(c);for(auto c:blackjack.suits)d["suits"].add(c);d["hits"]=blackjack.player.count-2;d["stood"]=blackjack.outcome!=0;}
+  if(bjReady){for(auto c:blackjack.deck)d["deck"].add(c);for(auto c:blackjack.suits)d["suits"].add(c);auto log=d["actions"].to<JsonArray>();for(int i=0;i<blackjack.actionCount;++i)log.add(blackjack.actions[i]);}
   if(sudokuReady){d["variant"]=sudoku.variant;for(auto c:sudoku.cells)d["sudoku"].add(c);}
   String raw;serializeJson(d,raw);
   saved=Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile(TMP,raw)&&Storage.replaceFile(TMP,SCORES);
@@ -111,7 +121,10 @@ void PocketCompanionActivity::loop(){
       break;
     case View::Blackjack:
       if(blackjack.outcome){if(ok){blackjack.reset([](unsigned n){return esp_random()%n;});if(blackjack.outcome==1)recordWin(1);saveScores();}}
-      else if(ok||right||down){if(ok)blackjack.hit();else blackjack.stand();if(blackjack.outcome==1)recordWin(1);saveScores();}
+      else {
+        const bool changed=ok?blackjack.hit():(right||down)?blackjack.stand():(left||up)?blackjack.split():false;
+        if(changed){if(blackjack.outcome==1)recordWin(1);saveScores();}
+      }
       break;
     case View::Sudoku:
       if(ok){if(sudoku.solved()){sudoku.reset(esp_random());saveScores();}else if(sudoku.cycle(cursor)){if(sudoku.solved())recordWin(2);saveScores();}}
@@ -188,11 +201,12 @@ void PocketCompanionActivity::render(RenderLock&&){
   } else if(view==View::Blackjack){
     snprintf(buf,sizeof(buf),"%s: %lu",tr(STR_POCKET_WINS),(unsigned long)wins[1]);center(buf);
     // Monochrome vector cards; no font-dependent suit glyphs or image assets.
-    const int cardH=std::max(24,std::min(100,(bottom-y-3*(lh+4)-12)/2));
+    const int hands=blackjack.splitRound?3:2;
+    const int cardH=std::max(24,std::min(100,(bottom-y-(hands+1)*(lh+4)-6*hands)/hands));
     const int cardW=std::max(20,std::min(72,cardH*3/4));
     const int available=std::max(1,content.width-16);
-    auto hand=[&](bool house){
-      const int n=house?blackjack.dealer.count:blackjack.player.count;
+    auto hand=[&](bool house,unsigned which=0){
+      const int n=house?blackjack.dealer.count:blackjack.hand(which).count;
       if(n<=0||y+cardH>bottom)return;
       const int step=n<=1?cardW:std::max(1,std::min(cardW+5,(available-cardW)/(n-1)));
       const int start=content.x+(content.width-cardW-(n-1)*step)/2;
@@ -208,7 +222,7 @@ void PocketCompanionActivity::render(RenderLock&&){
               if(((xx-x+yy-y)/6)%2)renderer.fillRect(xx,yy,2,2,true);
           continue;
         }
-        const int idx=blackjack.cardIndex(house,i);
+        const int idx=blackjack.cardIndex(house,i,which);
         if(idx<0)continue;
         const auto rank=blackjack.deck[idx],suit=blackjack.suits[idx];
         if(rank<1||rank>13||suit>=4)continue;
@@ -223,13 +237,19 @@ void PocketCompanionActivity::render(RenderLock&&){
     if(blackjack.outcome)snprintf(buf,sizeof(buf),"%s: %u",tr(STR_POCKET_DEALER),blackjack.dealer.total);
     else snprintf(buf,sizeof(buf),"%s: ?",tr(STR_POCKET_DEALER));center(buf);
     hand(true);
-    snprintf(buf,sizeof(buf),"%s: %u",tr(STR_POCKET_PLAYER),blackjack.player.total);center(buf);
-    hand(false);
-    center(blackjack.outcome==1?tr(STR_POCKET_WIN):blackjack.outcome==2?tr(STR_POCKET_LOSS):blackjack.outcome==3?tr(STR_POCKET_DRAW):tr(STR_POCKET_BJ_HINT));
+    auto outcomeLabel=[](int n){return n==1?tr(STR_BJ_HAND_WIN):n==2?tr(STR_BJ_HAND_LOSS):n==3?tr(STR_BJ_HAND_DRAW):"";};
+    for(unsigned which=0;which<(blackjack.splitRound?2u:1u);++which){
+      if(blackjack.splitRound)
+        snprintf(buf,sizeof(buf),"%s %u%s: %u %s",tr(STR_POCKET_PLAYER),which+1,
+          !blackjack.outcome&&blackjack.active==which?" *":"",blackjack.hand(which).total,outcomeLabel(blackjack.results[which]));
+      else snprintf(buf,sizeof(buf),"%s: %u",tr(STR_POCKET_PLAYER),blackjack.player.total);
+      center(buf);hand(false,which);
+    }
+    center(blackjack.outcome==1?tr(STR_POCKET_WIN):blackjack.outcome==2?tr(STR_POCKET_LOSS):blackjack.outcome==3?tr(STR_POCKET_DRAW):blackjack.canSplit()?tr(STR_BJ_SPLIT_HINT):tr(STR_POCKET_BJ_HINT));
   }
   const char* confirm=view==View::Calendar?"BE/CE":view==View::Stats?tr(STR_READING_GOAL):view==View::Blackjack?(blackjack.outcome?tr(STR_POCKET_NEW):tr(STR_POCKET_HIT)):tr(STR_SELECT);
   if(!saved && view!=View::Location)renderer.drawCenteredText(UI_10_FONT_ID,bottom-renderer.getLineHeight(UI_10_FONT_ID),tr(STR_POCKET_SAVE_ERROR));
-  const auto hints=mappedInput.mapLabels(tr(STR_BACK),confirm,tr(STR_DIR_LEFT),view==View::Blackjack?tr(STR_POCKET_STAND):tr(STR_DIR_RIGHT));
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),confirm,view==View::Blackjack?(blackjack.canSplit()?tr(STR_BJ_SPLIT):""):tr(STR_DIR_LEFT),view==View::Blackjack?(blackjack.outcome?"":tr(STR_POCKET_STAND)):tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer();
 }

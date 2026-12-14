@@ -24,6 +24,7 @@
 #include "CrossPointSettings.h"
 #include "ModernHomeLayout.h"
 #include "PocketCompanionActivity.h"
+#include "DictionaryLookupActivity.h"
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
@@ -61,7 +62,7 @@ int HomeActivity::getMenuItemCount() const {
     count++;
   }
   if(coverGridUi)++count;
-  else if(!BoardConfig::hasTouch())count+=4+(modernEnabled(renderer,false,homeWidgets_.theme)?1:0);
+  else if(!BoardConfig::hasTouch())count+=5+(modernEnabled(renderer,false,homeWidgets_.theme)?1:0);
   return count;
 }
 
@@ -389,7 +390,8 @@ void HomeActivity::loop() {
     const int baseCount=(coverGridUi?4:5)+(slotItem()!=HomeMenuItem::NONE?1:0);
     if(menuIndex>=baseCount&&(coverGridUi||!BoardConfig::hasTouch())){
       const int shortcut=menuIndex-baseCount;
-      if(!coverGridUi&&shortcut==4){activityManager.goToSettings(SettingsSection::Reader);return;}
+      if(!coverGridUi&&shortcut==5){activityManager.goToSettings(SettingsSection::Reader);return;}
+      if(!coverGridUi&&shortcut==4){auto a=makeUniqueNoThrow<DictionaryLookupActivity>(renderer,mappedInput);if(a)activityManager.pushActivity(std::move(a));return;}
       // Home order: Games, Calendar, Weather, Reading Stats.
       constexpr int initial[]={4,1,2,3};
       if((coverGridUi&&shortcut==0)||(!coverGridUi&&shortcut>=0&&shortcut<4)){
@@ -636,6 +638,7 @@ void HomeActivity::render(RenderLock&&) {
     rows.push_back({tr(STR_POCKET_CALENDAR),{},Blocks,2});
     rows.push_back({tr(STR_POCKET_WEATHER),{},Blocks,3});
     rows.push_back({tr(STR_POCKET_STATS),{},Blocks,4});
+    rows.push_back({tr(STR_DICT_TRANSLATE),{},Book,5});
     rows.push_back({tr(STR_CAT_READER),{},Settings});
     const int minRow=std::max(cards?84:54,lh+small+10);
     const auto page=modern_home::ListPage::make(static_cast<int>(rows.size()),selectorIndex,bottom-y,minRow);
@@ -661,6 +664,9 @@ void HomeActivity::render(RenderLock&&) {
       }else if(row.special==4){
         renderer.drawLine(ix+2,iy+29,ix+31,iy+29,true);
         for(int k=0;k<3;++k)renderer.fillRect(ix+5+9*k,iy+22-7*k,5,7+7*k,true);
+      }else if(row.special==5){
+        renderer.drawRoundedRect(ix+1,iy+1,22,22,2,10,true);
+        renderer.drawLine(ix+19,iy+19,ix+31,iy+31,2,true);
       }else renderer.drawIcon(minimalIcon(row.icon),ix,iy,32);
       const int tx=x+54,tw=width-76;
       const int ty=yy+(page.rowHeight-lh-(row.subtitle.empty()?0:small+3))/2;
@@ -724,7 +730,7 @@ void HomeActivity::render(RenderLock&&) {
   }
 
   if(!BoardConfig::hasTouch()){
-    for(const char* label:{tr(STR_POCKET_GAMES),tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS)}){
+    for(const char* label:{tr(STR_POCKET_GAMES),tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS),tr(STR_DICT_TRANSLATE)}){
       menuItems.push_back(label);menuIcons.push_back(UIIcon::Blocks);
     }
   }

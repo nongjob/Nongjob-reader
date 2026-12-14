@@ -53,55 +53,121 @@ struct Hand {
 };
 struct Blackjack {
   std::array<uint8_t,52> deck{}, suits{};
-  Hand player{},dealer{};
-  uint8_t next=0, outcome=0; // 1 player, 2 dealer, 3 tie
-  uint8_t hidden=0;
+  Hand player{},dealer{},second{};
+  std::array<uint8_t,52> firstCards{},secondCards{},dealerCards{};
+  uint8_t next=0,outcome=0,hidden=0,active=0;
+  bool splitRound=false,splitAces=false;
+  uint8_t results[2]{};
+  enum Action:uint8_t { Hit=1, Stand=2, Split=3 };
+  std::array<uint8_t,56> actions{};
+  uint8_t actionCount=0;
+  static constexpr uint8_t value(uint8_t rank){return rank==1?11:rank>10?10:rank;}
+  Hand& hand(unsigned i){return i==0?player:second;}
+  const Hand& hand(unsigned i)const{return i==0?player:second;}
+  auto& indices(unsigned i){return i==0?firstCards:secondCards;}
+  const auto& indices(unsigned i)const{return i==0?firstCards:secondCards;}
+  void drawTo(Hand& target,std::array<uint8_t,52>& cards){
+    if(next>=deck.size()||target.count>=cards.size())return;
+    cards[target.count]=next;target.add(deck[next++]);
+  }
+  void begin(){
+    player={};dealer={};second={};firstCards={};secondCards={};dealerCards={};
+    next=outcome=hidden=active=actionCount=0;splitRound=splitAces=false;results[0]=results[1]=0;actions={};
+    drawTo(player,firstCards);drawTo(dealer,dealerCards);drawTo(player,firstCards);
+    hidden=deck[next];drawTo(dealer,dealerCards);
+    // Initial blackjack is settled before any player action.
+    if(player.total==21||dealer.total==21)settle();
+  }
   template<class Random> void reset(Random random) {
-    player={};dealer={};next=0;outcome=0;hidden=0;
     std::array<uint8_t,52> cards{};
     for(int i=0;i<52;++i)cards[i]=i;
     for(int i=51;i>0;--i)std::swap(cards[i],cards[random(i+1)%(i+1)]);
     for(int i=0;i<52;++i){deck[i]=cards[i]%13+1;suits[i]=cards[i]/13;}
-    player.add(deck[next++]);dealer.add(deck[next++]);player.add(deck[next++]);
-    hidden=deck[next++]; dealer.add(hidden);
-    if(player.total==21||dealer.total==21) settle();
+    begin();
   }
-  bool restore(const std::array<uint8_t,52>& cards, uint8_t hits, bool stood, const std::array<uint8_t,52>* savedSuits=nullptr) {
+  bool restore(const std::array<uint8_t,52>& cards,uint8_t hits,bool stood,const std::array<uint8_t,52>* savedSuits=nullptr){
     if(hits>48)return false;
-    int count[14]{};
-    for(auto c:cards){if(c<1||c>13)return false;++count[c];}
-    for(int c=1;c<=13;++c)if(count[c]!=4)return false;
-    Blackjack b;
-    b.deck=cards;
+    Blackjack b;b.deck=cards;
     uint8_t seen[14]{};
     for(int i=0;i<52;++i){
-      const auto rank=cards[i];
+      const auto rank=cards[i];if(rank<1||rank>13)return false;
       const uint8_t suit=savedSuits?(*savedSuits)[i]:static_cast<uint8_t>(__builtin_popcount(seen[rank]));
       if(suit>=4||(seen[rank]&(1u<<suit)))return false;
       seen[rank]|=1u<<suit;b.suits[i]=suit;
     }
-    b.player.add(b.deck[b.next++]);b.dealer.add(b.deck[b.next++]);
-    b.player.add(b.deck[b.next++]);b.hidden=b.deck[b.next++];b.dealer.add(b.hidden);
-    if(b.player.total==21||b.dealer.total==21)b.settle();
-    for(int i=0;i<hits;++i){if(b.outcome)return false;b.hit();}
-    if(stood&&!b.outcome)b.stand();
+    for(int i=1;i<=13;++i)if(seen[i]!=15)return false;
+    b.begin();
+    for(int i=0;i<hits;++i)if(!b.hit())return false;
+    if(stood&&!b.outcome&&!b.stand())return false;
     *this=b;return true;
   }
-  // Deal indices are also the display's source of truth after resume.
-  int cardIndex(bool house,int position) const {
-    const int count=house?dealer.count:player.count;
-    if(position<0||position>=count)return -1;
-    if(position<2)return position*2+(house?1:0);
-    const int index=house?4+(player.count-2)+(position-2):4+(position-2);
-    return index<next&&index<52?index:-1;
+  bool restoreActions(const std::array<uint8_t,52>& cards,const std::array<uint8_t,52>& savedSuits,
+                      const uint8_t* log,size_t n){
+    if(n>actions.size()||(!log&&n))return false;
+    Blackjack b;if(!b.restore(cards,0,false,&savedSuits))return false;
+    for(size_t i=0;i<n;++i){
+      const bool ok=log[i]==Hit?b.hit():log[i]==Stand?b.stand():log[i]==Split?b.split():false;
+      if(!ok)return false;
+    }
+    *this=b;return true;
   }
-  void settle() {
-    if(player.total>21) outcome=2;
-    else if(dealer.total>21||player.total>dealer.total) outcome=1;
-    else if(player.total<dealer.total) outcome=2; else outcome=3;
+  int cardIndex(bool house,int position,unsigned which=0) const {
+    if(which>1||(!house&&which==1&&!splitRound))return -1;
+    const auto& h=house?dealer:hand(which);
+    if(position<0||position>=h.count)return -1;
+    const auto& cards=house?dealerCards:indices(which);
+    return cards[position]<next?cards[position]:-1;
   }
-  void hit() { if(!outcome&&next<deck.size()){player.add(deck[next++]);if(player.total>21)outcome=2;else if(player.total==21)stand();} }
-  void stand() { if(outcome)return;while(dealer.total<17&&next<deck.size()) dealer.add(deck[next++]);settle(); }
+  uint8_t score(const Hand& h)const {
+    if(h.total>21)return 2;
+    if(dealer.total>21||h.total>dealer.total)return 1;
+    if(h.total<dealer.total)return 2;
+    return 3;
+  }
+  void settle(){
+    results[0]=score(player);
+    if(!splitRound){outcome=results[0];return;}
+    results[1]=score(second);
+    const int net=(results[0]==1)-(results[0]==2)+(results[1]==1)-(results[1]==2);
+    outcome=net>0?1:net<0?2:3;
+  }
+  void finishHand(){
+    if(splitRound&&active==0){
+      active=1;
+      if(!splitAces&&second.total<21&&next<deck.size())return;
+    }
+    if(player.total<=21||(splitRound&&second.total<=21)){
+      while(dealer.total<17&&next<deck.size())drawTo(dealer,dealerCards);
+    }
+    settle();
+  }
+  bool canSplit()const {
+    return !outcome&&!splitRound&&player.count==2&&next+2<=deck.size()&&
+      value(deck[firstCards[0]])==value(deck[firstCards[1]]);
+  }
+  bool split(){
+    if(!canSplit()||actionCount>=actions.size())return false;
+    actions[actionCount++]=Split;
+    const uint8_t a=firstCards[0],b=firstCards[1];
+    splitRound=true;splitAces=deck[a]==1;active=0;
+    player={};second={};firstCards[0]=a;secondCards[0]=b;
+    player.add(deck[a]);second.add(deck[b]);
+    drawTo(player,firstCards);drawTo(second,secondCards);
+    // One extra card per split ace, no resplit. Split 21 is ordinary 21.
+    if(splitAces||player.total>=21)finishHand();
+    return true;
+  }
+  bool hit(){
+    if(outcome||next>=deck.size()||actionCount>=actions.size())return false;
+    actions[actionCount++]=Hit;
+    drawTo(hand(active),indices(active));
+    if(hand(active).total>=21||next>=deck.size())finishHand();
+    return true;
+  }
+  bool stand(){
+    if(outcome||actionCount>=actions.size())return false;
+    actions[actionCount++]=Stand;finishHand();return true;
+  }
 };
 struct Sudoku {
   std::array<uint8_t,81> cells{}, solution{};

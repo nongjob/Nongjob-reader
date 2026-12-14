@@ -29,3 +29,38 @@ TEST(PocketBlackjack, PhysicalCardsAndResume){
   EXPECT_EQ(restored.suits,b.suits);EXPECT_EQ(restored.cardIndex(true,1),3);
   auto invalid=b.suits;invalid[13]=invalid[0];EXPECT_FALSE(restored.restore(b.deck,0,false,&invalid));
 }
+
+namespace {
+pocket::Blackjack dealtPair(int rank,int other=0){
+  pocket::Blackjack b;b.reset([](unsigned n){return n-1;});
+  auto cards=b.deck;auto suits=b.suits;
+  // Reorder real physical cards into a known non-natural starting hand.
+  auto at=[&](int pos,int wanted,int suit){
+    for(int i=pos;i<52;++i)if(cards[i]==wanted&&suits[i]==suit){
+      std::swap(cards[pos],cards[i]);std::swap(suits[pos],suits[i]);return;
+    }
+  };
+  at(0,rank,0);at(1,6,1);at(2,other?other:rank,2);at(3,9,3);
+  at(4,3,1);at(5,4,1);at(6,5,1);
+  EXPECT_TRUE(b.restore(cards,0,false,&suits));return b;
+}
+}
+TEST(PocketBlackjack, SplitHandsReplayAndIndependentResults){
+  auto b=dealtPair(8);ASSERT_TRUE(b.canSplit());ASSERT_TRUE(b.split());
+  EXPECT_FALSE(b.canSplit());EXPECT_EQ(b.player.total,11);EXPECT_EQ(b.second.total,12);
+  EXPECT_EQ(b.cardIndex(false,0,0),0);EXPECT_EQ(b.cardIndex(false,0,1),2);
+  ASSERT_TRUE(b.stand());EXPECT_EQ(b.active,1);EXPECT_EQ(b.outcome,0);
+  pocket::Blackjack resumed;ASSERT_TRUE(resumed.restoreActions(b.deck,b.suits,b.actions.data(),b.actionCount));
+  EXPECT_EQ(resumed.active,1);EXPECT_EQ(resumed.second.total,12);
+  ASSERT_TRUE(resumed.hit());ASSERT_TRUE(resumed.stand());
+  EXPECT_NE(resumed.outcome,0);EXPECT_NE(resumed.results[0],0);EXPECT_NE(resumed.results[1],0);
+  EXPECT_FALSE(resumed.split());EXPECT_FALSE(resumed.hit());
+}
+TEST(PocketBlackjack, SplitAcesOneCardAndEqualValueTens){
+  auto aces=dealtPair(1);ASSERT_TRUE(aces.split());EXPECT_NE(aces.outcome,0);
+  EXPECT_EQ(aces.player.count,2);EXPECT_EQ(aces.second.count,2);
+  auto tens=dealtPair(10,13);EXPECT_TRUE(tens.canSplit());
+  auto different=dealtPair(8,9);EXPECT_FALSE(different.canSplit());EXPECT_FALSE(different.split());
+  const uint8_t invalid[]={99};
+  EXPECT_FALSE(different.restoreActions(different.deck,different.suits,invalid,1));
+}
