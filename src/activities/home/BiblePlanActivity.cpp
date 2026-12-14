@@ -25,14 +25,15 @@ void BiblePlanActivity::openPlan(){
   choosing_=false;requestUpdate();
 }
 void BiblePlanActivity::markDay(){
-  if(!readable_||progress_.done(day_)||!Storage.exists(BOOKS[plan_]))return;
+  if(!readable_||!Storage.exists(BOOKS[plan_]))return;
   auto candidate=progress_;
-  if(!candidate.mark(day_))return;
+  const bool undo=candidate.done(day_);
+  if(!(undo?candidate.unmark(day_):candidate.mark(day_)))return;
   const std::string tmp=std::string(PATHS[plan_])+".tmp";
   const auto encoded=candidate.serialize();
   failed_=!(Storage.ensureDirectoryExists("/.crosspoint")&&
     Storage.writeFile(tmp.c_str(),String(encoded.c_str()))&&Storage.replaceFile(tmp.c_str(),PATHS[plan_]));
-  if(!failed_){progress_=candidate;day_=progress_.next();}
+  if(!failed_){progress_=candidate;if(!undo)day_=progress_.next();}
   requestUpdate();
 }
 void BiblePlanActivity::loop(){
@@ -92,7 +93,7 @@ void BiblePlanActivity::render(RenderLock&&){
       if(fill>0)renderer.fillRect(area.x+21,y+1,fill,10,true);
     }
   }
-  const auto hints=mappedInput.mapLabels(tr(STR_BACK),choosing_?tr(STR_SELECT):tr(STR_BIBLE_PLAN_MARK),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),choosing_?tr(STR_SELECT):(progress_.done(day_)?tr(STR_SELECT):tr(STR_BIBLE_PLAN_MARK)),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer();
 }

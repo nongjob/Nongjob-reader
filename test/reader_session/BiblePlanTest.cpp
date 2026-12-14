@@ -18,3 +18,12 @@ TEST(BiblePlan, CompletedPlanKeepsValidCursor){
   biblePlan::Progress a(30);for(int i=0;i<30;++i)EXPECT_TRUE(a.mark(i));
   EXPECT_EQ(a.count(),30);EXPECT_EQ(a.next(),29);
 }
+
+TEST(BiblePlan, UndoCompletionPreservesOtherDaysAndRoundTrips){
+  biblePlan::Progress a(30);a.mark(0);a.mark(1);
+  EXPECT_FALSE(a.unmark(-1));EXPECT_FALSE(a.unmark(30));
+  EXPECT_TRUE(a.unmark(0));EXPECT_FALSE(a.unmark(0));
+  EXPECT_TRUE(a.done(1));EXPECT_EQ(a.next(),0);
+  biblePlan::Progress b(30);ASSERT_TRUE(b.load(a.serialize()));
+  EXPECT_EQ(b.count(),1);EXPECT_FALSE(b.done(0));
+}

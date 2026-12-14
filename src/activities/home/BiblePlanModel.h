@@ -22,6 +22,10 @@ struct Progress {
     if(day<0||day>=days||done(day))return false;
     flags[day]='1';return true;
   }
+  bool unmark(int day){
+    if(!done(day))return false;
+    flags[day]='0';return true;
+  }
   int count()const{int n=0;for(int i=0;i<days;++i)n+=done(i);return n;}
   int next()const{for(int i=0;i<days;++i)if(!done(i))return i;return days-1;}
 };
