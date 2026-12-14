@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CrossPoint Reader</title>
+    <title>Nongjob Reader — Device Status</title>
     <style>
       .label {
         font-weight: 600;
@@ -40,12 +40,29 @@
         <span class="label">Free Memory</span>
         <span class="value" id="free-heap"></span>
       </div>
+      <div class="info-row"><span class="label">Minimum free heap</span><span class="value" id="min-heap"></span></div>
+      <div class="info-row"><span class="label">Largest allocation block</span><span class="value" id="largest-heap"></span></div>
+      <div class="info-row"><span class="label">Total heap</span><span class="value" id="total-heap"></span></div>
+      <div class="info-row"><span class="label">Firmware image bytes</span><span class="value" id="sketch-bytes"></span></div>
+      <div class="info-row"><span class="label">Uptime (seconds)</span><span class="value" id="uptime"></span></div>
+      <p id="diagnostic-status" role="status"></p>
+      <button type="button" id="refresh-status">Refresh</button>
+      <button type="button" id="download-diagnostic" disabled>Download diagnostic report</button>
+      <p>Report excludes serial, IP and personal reading data. Use on a trusted local network. A heap snapshot is not a battery or stability test.</p>
     </div>
 
     </main>
 <!--#include file="shared/Footer.html.inc" -->
   <script>
+    let diagnostic = null;
+    const reportButton = document.getElementById('download-diagnostic');
+    const refreshButton = document.getElementById('refresh-status');
+    const statusText = document.getElementById('diagnostic-status');
+    const fields = {'free-heap':'freeHeap','min-heap':'minFreeHeap','largest-heap':'largestFreeBlock','total-heap':'heapSize','sketch-bytes':'sketchSize'};
     async function fetchStatus() {
+      refreshButton.disabled = reportButton.disabled = true;
+      diagnostic = null;
+      statusText.textContent = 'Reading device status…';
       try {
         const response = await fetch('/api/status');
         if (!response.ok) {
@@ -55,15 +72,31 @@
         document.getElementById('version').textContent = data.version || 'N/A';
         document.getElementById('serial').textContent = data.serial;
         document.getElementById('ip-address').textContent = data.ip || 'N/A';
-        document.getElementById('free-heap').textContent = Number.isFinite(data.freeHeap)
-          ? data.freeHeap.toLocaleString() + ' bytes'
-          : 'N/A';
+        for (const [id,key] of Object.entries(fields)) document.getElementById(id).textContent = Number.isFinite(data[key]) ? data[key].toLocaleString() + ' bytes' : 'N/A';
+        document.getElementById('uptime').textContent = Number.isFinite(data.uptime) ? String(data.uptime) : 'N/A';
+        diagnostic = {schema:1,capturedAt:new Date().toISOString()};
+        for (const key of ['version','device','firmwareFamily','mode','rssi','freeHeap','minFreeHeap','largestFreeBlock','heapSize','sketchSize','freeSketchSpace','uptime']) {
+          if (typeof data[key] === 'string' || Number.isFinite(data[key])) diagnostic[key] = data[key];
+        }
+        statusText.textContent = 'Snapshot ready.';
+        reportButton.disabled = false;
       } catch (error) {
         console.error('Error fetching status:', error);
+        statusText.textContent = 'Unavailable. Reconnect and refresh.';
+        for (const id of ['version','serial','ip-address','uptime',...Object.keys(fields)]) document.getElementById(id).textContent = 'N/A';
+      } finally {
+        refreshButton.disabled = false;
       }
     }
-
-    // Fetch status on page load
+    refreshButton.addEventListener('click', fetchStatus);
+    reportButton.addEventListener('click', () => {
+      if (!diagnostic) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(diagnostic,null,2)], {type:'application/json'}));
+      const a = document.createElement('a');
+      a.href = url; a.download = 'nongjob-diagnostic.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
     fetchStatus();
   </script>
   </body>
