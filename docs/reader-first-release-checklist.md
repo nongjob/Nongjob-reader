@@ -107,3 +107,6 @@ One split into two hands for matching point values (including ten-value cards). 
 
 ## Independent menu style extension
 Bible home and Companion/Games/Weather-city menu now use the separately stored System, Minimal or Cards preference, with large card rows and distinct lightweight line icons for Bible, bookmark, calendar, weather, games, cards, Sudoku, search and stats. Dictionary also reachable from the full Pocket Companion menu on Cover Grid and Settings. Existing system menu style preserved. Not a conversion of every reader/system settings screen. Verify icon labels, small-screen scrolling, long Thai labels and selection on X3. No system theme mutation.
+
+## Build 51 verification
+Build 51 at b1a36992aac2232291c8611bfc246e780a0b274f, run 49199474558, passed firmware and 152/152 focused host tests. Application flash 5,098,963 B (77.8%), static RAM 68,424 B; versus Build 50 flash +2,640 B, RAM unchanged. Split/dictionary/card-menu checkpoint 4b9b06c57cf55a0a949ee4138b2f3526e83e7b69 is subsequent unverified code, not part of Build 51. Physical acceptance remains pending.
