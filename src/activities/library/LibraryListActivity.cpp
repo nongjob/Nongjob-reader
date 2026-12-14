@@ -1,5 +1,6 @@
 #include "LibraryListActivity.h"
 
+#include <ArduinoJson.h>
 #include <BoardConfig.h>
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -32,6 +34,63 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr int SIDE_PADDING = 12;
+constexpr const char* SHELF_FILE = "/.crosspoint/library-shelves-v1.json";
+constexpr const char* SHELF_TEMP = "/.crosspoint/library-shelves-v1.tmp";
+constexpr size_t SHELF_MAX_BYTES = 8192;
+constexpr size_t SHELF_MAX_BOOKS = 32;
+
+const char* shelfLabel(const char* en, const char* th) {
+  return I18N.getLanguage() == Language::TH ? th : en;
+}
+
+std::string parentFolder(const std::string& path) {
+  const auto pos = path.find_last_of('/');
+  return pos == std::string::npos || pos == 0 ? "/" : path.substr(0, pos);
+}
+
+// The index reader must be closed while accessing the SD metadata. Store only
+// explicit user metadata, never move or modify a source book.
+bool readShelves(JsonDocument& doc) {
+  if (!Storage.exists(SHELF_FILE)) {
+    doc["version"] = 1;
+    doc["books"].to<JsonObject>();
+    return true;
+  }
+  std::string raw;
+  if (!Storage.readFileToString("LIB", SHELF_FILE, SHELF_MAX_BYTES, raw) ||
+      deserializeJson(doc, raw) || doc["version"] != 1 ||
+      !doc["books"].is<JsonObject>()) return false;
+  const auto books = doc["books"].as<JsonObjectConst>();
+  if (books.size() > SHELF_MAX_BOOKS) return false;
+  for (const auto kv : books) {
+    const auto* name = kv.key().c_str();
+    const auto* tag = kv.value()["tag"].as<const char*>();
+    if (!name || name[0] != '/' || strlen(name) > 512 ||
+        !kv.value()["favorite"].is<bool>() || !tag || strlen(tag) > 144) return false;
+  }
+  return true;
+}
+
+bool writeShelf(JsonDocument& doc, const std::string& path, bool favorite, const std::string& tag) {
+  if (path.empty() || path[0] != '/' || path.size() > 512 || tag.size() > 144) return false;
+  auto books = doc["books"].as<JsonObject>();
+  if (!favorite && tag.empty()) {
+    books.remove(path.c_str());
+  } else {
+    if (!books[path.c_str()].is<JsonObject>() && books.size() >= SHELF_MAX_BOOKS) return false;
+    auto book = books[path.c_str()].to<JsonObject>();
+    book["favorite"] = favorite;
+    book["tag"] = tag;
+  }
+  String raw;
+  serializeJson(doc, raw);
+  if (doc.overflowed() || raw.length() != measureJson(doc) || raw.length() > SHELF_MAX_BYTES ||
+      !Storage.ensureDirectoryExists("/.crosspoint") || !Storage.writeFile(SHELF_TEMP, raw)) return false;
+  if (Storage.replaceFile(SHELF_TEMP, SHELF_FILE)) return true;
+  Storage.remove(SHELF_TEMP);
+  return false;
+}
+
 
 // Side clearance for the footer text in the panel's bottom corners.
 int bottomCornerClearance() {
@@ -262,7 +321,7 @@ void LibraryListActivity::onRowLongPress(const int index) {
   if (isRecentSort(sortOrder)) {
     showRecentBookOptions(index);
   } else if (deleteEligible()) {
-    promptDeleteBook(index);
+    showRecentBookOptions(index);
   } else if (!groupsCollapsed && groupable()) {
     collapseGroups(index);
   } else {
@@ -296,36 +355,101 @@ void LibraryListActivity::showRecentBookOptions(const int entry) {
     }
   }
 
-  const char* STORE_OPTIONS[] = {tr(STR_OPEN), tr(STR_REMOVE_FROM_RECENTS), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
-  const char* INDEX_OPTIONS[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
+  // Read user metadata before showing the actions; restore the index handle.
+  JsonDocument doc;
+  const bool reopen = index.isOpen();
+  index.close();
+  const bool metadataOk = readShelves(doc);
+  const auto book = doc["books"][path.c_str()];
+  const bool favorite = metadataOk && (book["favorite"] | false);
+  const std::string tag = metadataOk ? std::string(book["tag"] | "") : std::string();
+  if (reopen && !index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");
+  const char* options[] = {
+    tr(STR_OPEN),
+    favorite ? shelfLabel("Remove favorite", "ลบรายการโปรด") : shelfLabel("Add favorite", "เพิ่มรายการโปรด"),
+    shelfLabel("Show favorites", "รายการโปรด"),
+    shelfLabel("Collection folder", "หมวดหมู่โฟลเดอร์"),
+    shelfLabel("Edit tag", "แก้ไขแท็ก"),
+    shelfLabel("Show same tag", "ดูแท็กเดียวกัน"),
+    isStoreRow ? tr(STR_REMOVE_FROM_RECENTS) : tr(STR_LIBRARY_REBUILD),
+    tr(STR_DELETE),
+    tr(STR_LIBRARY_REBUILD)
+  };
   app.clearTapFlash();
-  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 4 : 3, 0,
-                   [this, path, title, isStoreRow](const int choice) {
-                     swallowHeldReleases();
-                     switch (choice) {
-                       case 0:
-                         openBookByPath(path);
-                         break;
-                       case 1:
-                         if (isStoreRow) {
-                           promptRemoveRecentBook(path, title);
-                         } else {
-                           promptDeleteBookByPath(path, title);
-                         }
-                         break;
-                       case 2:
-                         if (isStoreRow)
-                           promptDeleteBookByPath(path, title);
-                         else
-                           promptRebuildIndex();
-                         break;
-                       case 3:
-                         if (isStoreRow) promptRebuildIndex();
-                         break;
-                       default:
-                         break;
-                     }
-                   });
+  optionPopup.show(tr(STR_LIBRARY), title.c_str(), options, isStoreRow ? 9 : 8, 0,
+      [this, path, title, isStoreRow, tag, metadataOk](const int choice) {
+        swallowHeldReleases();
+        auto filter = [this](std::string value) {
+          RenderLock lock(*this);
+          query = std::move(value);
+          applyFilter();
+          auto& nav = activeNav();
+          nav.selected = listCount() ? 1 : 0;
+          nav.top = 0;
+          nav.followOnBuild = true;
+          requestUpdate();
+        };
+        auto save = [this, path](bool toggle, const std::string& newTag) {
+          bool ok = false;
+          {
+            RenderLock lock(*this);
+            const bool wasOpen = index.isOpen();
+            index.close();
+            JsonDocument data;
+            if (readShelves(data)) {
+              const auto entry = data["books"][path.c_str()];
+              const bool oldFavorite = entry["favorite"] | false;
+              const std::string oldTag = entry["tag"] | "";
+              ok = writeShelf(data, path, toggle ? !oldFavorite : oldFavorite, toggle ? oldTag : newTag);
+            }
+            if (wasOpen && !index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");
+            if (ok) {
+              applyFilter();
+              auto& nav = activeNav();
+              nav.selected = std::min<int>(nav.selected, listCount());
+              nav.followOnBuild = true;
+            }
+          }
+          if (!ok) {
+            const char* dismiss[] = {tr(STR_BACK)};
+            optionPopup.showMessage(tr(STR_LIBRARY), shelfLabel("Cannot save shelf metadata (full or invalid).", "บันทึกหมวดหมู่ไม่ได้"), dismiss, 1, 0, [](int){});
+          }
+          requestUpdate();
+        };
+        switch (choice) {
+          case 0: openBookByPath(path); break;
+          case 1: save(true, ""); break;
+          case 2: filter("@favorites"); break;
+          case 3: filter("@folder:" + parentFolder(path)); break;
+          case 4: {
+            if (!metadataOk) { save(false, tag); break; }
+            auto keyboard = makeUniqueNoThrow<SearchKeyboardActivity>(renderer, mappedInput,
+                shelfLabel("Edit tag (empty clears)", "แก้ไขแท็ก"), tag, I18N.getLanguage() == Language::TH);
+            if (!keyboard) break;
+            startActivityForResult(std::move(keyboard), [this, save](const ActivityResult& result) {
+              swallowHeldReleases();
+              if (!result.isCancelled) {
+                if (const auto* value = std::get_if<KeyboardResult>(&result.data)) save(false, value->text);
+              }
+            });
+            break;
+          }
+          case 5:
+            if (!tag.empty()) filter("@tag:" + tag);
+            else {
+              const char* dismiss[] = {tr(STR_BACK)};
+              optionPopup.showMessage(tr(STR_LIBRARY), shelfLabel("No tag on this book.", "ยังไม่มีแท็ก"), dismiss, 1, 0, [](int){});
+            }
+            break;
+          case 6:
+            if (isStoreRow) promptRemoveRecentBook(path, title);
+            else promptRebuildIndex();
+            break;
+          case 7: promptDeleteBookByPath(path, title); break;
+          case 8: if (isStoreRow) promptRebuildIndex(); break;
+          default: break;
+        }
+      });
   requestUpdate();
 }
 
@@ -654,6 +778,20 @@ void LibraryListActivity::applyFilter() {
   headerSearchTitle = query.empty() ? std::string() : "“" + query + "”";
   if (query.empty()) return;
 
+  const bool favorites = query == "@favorites";
+  const bool folder = query.compare(0, 8, "@folder:") == 0;
+  const bool tagged = query.compare(0, 5, "@tag:") == 0;
+  JsonDocument shelves;
+  if (favorites || tagged) {
+    const bool wasOpen = index.isOpen();
+    index.close();
+    const bool ok = readShelves(shelves);
+    const bool opened = !wasOpen || index.open(library::libraryIndexPath());
+    if (!ok || !opened) { filterFailed = true; return; }
+  }
+  if (favorites) headerSearchTitle = shelfLabel("Favorites", "รายการโปรด");
+  else if (folder) headerSearchTitle = query.substr(8);
+  else if (tagged) headerSearchTitle = query.substr(5);
   const std::string needle = library::fold(query);
   const int total = static_cast<int>(index.bookCount());
   if (total <= 0) return;
@@ -671,6 +809,16 @@ void LibraryListActivity::applyFilter() {
     const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(row));
     library::ClixRecord record{};
     if (ordinal == 0xFFFF || !index.readRecord(ordinal, record)) continue;
+    if (favorites || folder || tagged) {
+      std::string path;
+      if (!index.readPath(record, path)) continue;
+      const auto entry = shelves["books"][path.c_str()];
+      const bool match = favorites ? (entry["favorite"] | false) :
+          folder ? parentFolder(path) == query.substr(8) :
+          std::string(entry["tag"] | "") == query.substr(5);
+      if (match) matches[matchCount++] = static_cast<uint16_t>(row);
+      continue;
+    }
     if (library::matchesQuery(std::string_view(record.fold, record.foldLen), needle)) {
       matches[matchCount++] = static_cast<uint16_t>(row);
       continue;
@@ -1069,7 +1217,7 @@ void LibraryListActivity::drawHoldHelp() const {
   else if (!tabsFocused() && isRecentSort(sortOrder) && listCount() > 0)
     help = tr(STR_LIBRARY_HOLD_OPTIONS);  // recent rows: hold opens the row menu
   else if (!tabsFocused() && deleteEligible() && listCount() > 0)
-    help = tr(STR_HOLD_OPEN_TO_DELETE);
+    help = tr(STR_LIBRARY_HOLD_OPTIONS);
   else if (!tabsFocused() && groupable())
     help = tr(STR_LIBRARY_HOLD_GROUPS);
   if (!help) return;
