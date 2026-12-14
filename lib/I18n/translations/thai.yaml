@@ -611,3 +611,8 @@ STR_CALM_SNAPSHOT: "ข้อมูลเมื่อพักเครื่อ
 STR_CALM_WEATHER_NONE: "ยังไม่มีข้อมูลอากาศ"
 STR_CALM_SMALL_SCREEN: "พื้นที่หน้าจอไม่พอ"
 STR_CALM_SLEEP_HINT: "เลือกหน้าพักแบบแผงข้อมูล"
+STR_CALM_COVER: "ปกหนังสือที่อ่าน"
+STR_CALM_MENU_THEME: "ธีมเมนู"
+STR_CALM_SYSTEM: "ตามระบบ"
+STR_CALM_MINIMAL: "มินิมอล"
+STR_CALM_CARDS: "การ์ดใหญ่"

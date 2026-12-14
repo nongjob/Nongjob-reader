@@ -5,6 +5,7 @@ class GfxRenderer;
 namespace smartSleep {
 struct HomeSnapshot {
   bool enabled=false;
+  calmDashboard::MenuTheme theme=calmDashboard::MenuTheme::Cards;
   std::string verse, weather, reading, clock, date;
 };
 calmDashboard::Preferences loadPreferences();

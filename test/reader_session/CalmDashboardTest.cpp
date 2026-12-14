@@ -26,3 +26,19 @@ TEST(CalmDashboard, ClockScaleFitsBothAxesAndHandlesInvalidBounds){
   EXPECT_EQ(clockScale(400,150,0,24),0);
   EXPECT_EQ(clockScale(400,150,1600,0),0);
 }
+
+#include "../../src/activities/util/SearchKeyboardModel.h"
+TEST(OwnerUI, KeyboardRowsAndNavigation){
+  EXPECT_EQ(searchKeys::keys(false,false,2),U"qwertyuiop");
+  for(bool th:{false,true})for(bool shift:{false,true})for(int row=0;row<searchKeys::rows;++row){
+    const int n=searchKeys::size(th,shift,row);ASSERT_GT(n,0);
+    const int next=searchKeys::size(th,shift,(row+1)%searchKeys::rows);
+    for(int c=0;c<n;++c){const int moved=searchKeys::vertical(c,n,next);EXPECT_GE(moved,0);EXPECT_LT(moved,next);}
+  }
+}
+TEST(OwnerUI, CoverAndIndependentTheme){
+  calmDashboard::Preferences p;p.mask=calmDashboard::presets[1];
+  EXPECT_TRUE(p.has(calmDashboard::Cover));EXPECT_TRUE(p.has(calmDashboard::Verse));
+  p.menuTheme=calmDashboard::MenuTheme::Minimal;EXPECT_TRUE(p.valid());
+  p.menuTheme=static_cast<calmDashboard::MenuTheme>(3);EXPECT_FALSE(p.valid());
+}

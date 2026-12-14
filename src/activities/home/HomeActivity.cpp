@@ -40,9 +40,8 @@
 #include "util/BookProgress.h"
 
 namespace {
-bool modernEnabled(GfxRenderer& renderer,bool coverGrid,bool /*hasSlot*/,bool /*widgets*/=false){
-  if(coverGrid||BoardConfig::hasTouch()||renderer.getScreenWidth()>=renderer.getScreenHeight()||
-    (SETTINGS.uiTheme!=CrossPointSettings::LYRA&&SETTINGS.uiTheme!=CrossPointSettings::COVER_GRID))return false;
+bool modernEnabled(GfxRenderer& renderer,bool coverGrid,calmDashboard::MenuTheme theme){
+  if(coverGrid||BoardConfig::hasTouch()||renderer.getScreenWidth()>=renderer.getScreenHeight()||theme==calmDashboard::MenuTheme::System)return false;
   const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
   return safe.width>=200&&safe.height>=240;
 }
@@ -62,7 +61,7 @@ int HomeActivity::getMenuItemCount() const {
     count++;
   }
   if(coverGridUi)++count;
-  else if(!BoardConfig::hasTouch())count+=4+(modernEnabled(renderer,false,slotItem()!=HomeMenuItem::NONE,homeWidgets_.enabled)?1:0);
+  else if(!BoardConfig::hasTouch())count+=4+(modernEnabled(renderer,false,homeWidgets_.theme)?1:0);
   return count;
 }
 
@@ -301,7 +300,8 @@ void HomeActivity::onEnter() {
   hasPlugins = SETTINGS.pluginsEnabled != 0;
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  if (UITheme::getInstance().hasCoverGridHome()) {
+  homeWidgets_={};homeWidgets_.theme=smartSleep::loadPreferences().menuTheme;
+  if (UITheme::getInstance().hasCoverGridHome()&&!modernEnabled(renderer,false,homeWidgets_.theme)) {
     // Screen-lifetime interaction tables and component properties exceed the stack budget.
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
     if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
@@ -317,13 +317,11 @@ void HomeActivity::onEnter() {
                        : slot == HomeMenuItem::OPDS_BROWSER ? CoverGridHomeUi::SlotTab::OPDS
                                                             : CoverGridHomeUi::SlotTab::NONE,
                        hasContinueReading);
-  } else if (hasContinueReading &&
-             (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
+  } else if (hasContinueReading) {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
 
-  homeWidgets_={};
-  if(modernEnabled(renderer,!!coverGridUi,slotItem()!=HomeMenuItem::NONE,true))
+  if(modernEnabled(renderer,!!coverGridUi,homeWidgets_.theme))
     homeWidgets_=smartSleep::loadHomeSnapshot();
   const auto base = static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem(), !coverGridUi);
@@ -504,7 +502,7 @@ void HomeActivity::loop() {
   }
 
   // Modern is button-only; never apply the legacy list's touch hitboxes to tiles.
-  if (modernEnabled(renderer, false, slotItem() != HomeMenuItem::NONE,homeWidgets_.enabled)) {
+  if (modernEnabled(renderer,false,homeWidgets_.theme)) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) activateSelection();
     return;
   }
@@ -605,7 +603,7 @@ void HomeActivity::render(RenderLock&&) {
   }
   // Minimal Home uses the same flat activation indices as the legacy Home.
   // No cover decode or large artwork on this screen.
-  if(modernEnabled(renderer,false,slotItem()!=HomeMenuItem::NONE,homeWidgets_.enabled)){
+  if(modernEnabled(renderer,false,homeWidgets_.theme)){
     const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
     const int x=safe.x+16,width=safe.width-32;
     const int lh=renderer.getLineHeight(UI_12_FONT_ID),small=renderer.getLineHeight(UI_10_FONT_ID);
@@ -620,7 +618,8 @@ void HomeActivity::render(RenderLock&&) {
       const auto status=homeWidgets_.weather+"  |  "+homeWidgets_.reading;
       UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,small},UI_10_FONT_ID,status.c_str(),1);y+=small+8;
     }
-    struct Row{std::string label,subtitle;UIIcon icon;};
+    const bool cards=homeWidgets_.theme==calmDashboard::MenuTheme::Cards;
+    struct Row{std::string label,subtitle;UIIcon icon;int special=0;};
     std::vector<Row> rows;rows.reserve(getMenuItemCount());
     for(size_t n=0;n<recentBooks.size();++n){
       std::string detail=recentBooks[n].title;
@@ -633,19 +632,36 @@ void HomeActivity::render(RenderLock&&) {
     if(slotItem()!=HomeMenuItem::NONE)rows.push_back({hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER),{},Plugins});
     rows.push_back({tr(STR_FILE_TRANSFER),{},Transfer});
     rows.push_back({tr(STR_SETTINGS_TITLE),{},Settings});
-    rows.push_back({tr(STR_POCKET_GAMES),{},Blocks});
-    rows.push_back({tr(STR_POCKET_CALENDAR),{},Blocks});
-    rows.push_back({tr(STR_POCKET_WEATHER),{},Blocks});
-    rows.push_back({tr(STR_POCKET_STATS),{},Blocks});
+    rows.push_back({tr(STR_POCKET_GAMES),{},Blocks,1});
+    rows.push_back({tr(STR_POCKET_CALENDAR),{},Blocks,2});
+    rows.push_back({tr(STR_POCKET_WEATHER),{},Blocks,3});
+    rows.push_back({tr(STR_POCKET_STATS),{},Blocks,4});
     rows.push_back({tr(STR_CAT_READER),{},Settings});
-    const int minRow=std::max(54,lh+small+10);
+    const int minRow=std::max(cards?84:54,lh+small+10);
     const auto page=modern_home::ListPage::make(static_cast<int>(rows.size()),selectorIndex,bottom-y,minRow);
     for(int n=0;n<page.count;++n){
       const int idx=page.first+n,yy=y+n*page.rowHeight;
       const auto& row=rows[idx];const bool active=idx==selectorIndex;
-      renderer.drawLine(x,yy,x+width,yy,true);
-      if(active)renderer.fillRect(x,yy+5,3,page.rowHeight-10,true);
-      renderer.drawIcon(minimalIcon(row.icon),x+10,yy+(page.rowHeight-32)/2,32);
+      if(cards){renderer.drawRoundedRect(x,yy+3,width,page.rowHeight-6,active?2:1,6,true);}
+      else renderer.drawLine(x,yy,x+width,yy,true);
+      if(active)renderer.fillRect(x+4,yy+10,3,page.rowHeight-20,true);
+      const int ix=x+14,iy=yy+(page.rowHeight-32)/2;
+      if(row.special==1){ // gamepad
+        renderer.drawRoundedRect(ix,iy+7,32,19,1,5,true);
+        renderer.drawLine(ix+5,iy+16,ix+13,iy+16,true);renderer.drawLine(ix+9,iy+12,ix+9,iy+20,true);
+        renderer.fillRect(ix+21,iy+12,3,3,true);renderer.fillRect(ix+25,iy+18,3,3,true);
+      }else if(row.special==2){
+        renderer.drawRect(ix+2,iy+5,28,25);renderer.drawLine(ix+2,iy+12,ix+29,iy+12,true);
+        for(int k=0;k<2;++k)renderer.drawLine(ix+9+k*14,iy+1,ix+9+k*14,iy+8,2,true);
+        for(int a=0;a<2;++a)for(int z=0;z<3;++z)renderer.fillRect(ix+8+z*7,iy+16+a*6,3,3,true);
+      }else if(row.special==3){
+        renderer.drawRoundedRect(ix+1,iy+13,30,13,1,6,true);
+        renderer.drawRoundedRect(ix+8,iy+5,17,17,1,7,true);
+        renderer.fillRect(ix+9,iy+14,15,8,false);
+      }else if(row.special==4){
+        renderer.drawLine(ix+2,iy+29,ix+31,iy+29,true);
+        for(int k=0;k<3;++k)renderer.fillRect(ix+5+9*k,iy+22-7*k,5,7+7*k,true);
+      }else renderer.drawIcon(minimalIcon(row.icon),ix,iy,32);
       const int tx=x+54,tw=width-76;
       const int ty=yy+(page.rowHeight-lh-(row.subtitle.empty()?0:small+3))/2;
       const auto label=renderer.truncatedText(UI_12_FONT_ID,row.label.c_str(),tw);

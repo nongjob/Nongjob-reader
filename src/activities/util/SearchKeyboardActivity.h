@@ -5,13 +5,9 @@
 class SearchKeyboardActivity final : public Activity {
   std::string title_, text_;
   bool thai_;
-  int selected_=0, row_=0;
-  bool choosingKey_=false;
-  int rowStart() const;
-  int rowSize() const;
+  int row_=1,col_=0;
+  bool shift_=false;
   void activate();
-  int count() const;
-  uint32_t codepoint(int index) const;
  public:
   SearchKeyboardActivity(GfxRenderer& r,MappedInputManager& i,std::string title,std::string initial,bool thai)
       :Activity("SearchKeyboard",r,i),title_(std::move(title)),text_(std::move(initial)),thai_(thai){}

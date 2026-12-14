@@ -1,102 +1,91 @@
 #include "SearchKeyboardActivity.h"
+#include "SearchKeyboardModel.h"
 #include <I18n.h>
 #include <Utf8.h>
 #include <algorithm>
 #include "activities/home/BibleSearchModel.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-namespace {
-constexpr int COLS=6;
-constexpr int ACTIONS=4; // OK, language, delete, space
-constexpr char EN_KEYS[]="abcdefghijklmnopqrstuvwxyz0123456789:'-";
-constexpr int THAI_BLOCK_COUNT=46+11+15+10; // consonants, vowels/signs, leading vowels/marks, Thai digits
-}
-int SearchKeyboardActivity::count() const {return ACTIONS+(thai_?THAI_BLOCK_COUNT:sizeof(EN_KEYS)-1);}
-uint32_t SearchKeyboardActivity::codepoint(int index) const {
-  int i=index-ACTIONS;
-  if(i<0)return 0;
-  if(!thai_)return static_cast<unsigned char>(EN_KEYS[i]);
-  if(i<46)return 0x0E01+i;i-=46;
-  if(i<11)return 0x0E30+i;i-=11;
-  if(i<15)return 0x0E40+i;i-=15;
-  return 0x0E50+i;
-}
-int SearchKeyboardActivity::rowStart() const {return row_==0?0:ACTIONS+(row_-1)*COLS;}
-int SearchKeyboardActivity::rowSize() const {return row_==0?ACTIONS:std::min(COLS,count()-rowStart());}
+
 void SearchKeyboardActivity::onEnter(){Activity::onEnter();requestUpdate();}
 void SearchKeyboardActivity::activate(){
-  if(selected_==0){setResult(ActivityResult(KeyboardResult{text_}));finish();return;}
-  if(selected_==1){thai_=!thai_;selected_=0;row_=0;choosingKey_=false;}
-  else if(selected_==2){if(!text_.empty()){size_t i=text_.size()-1;while(i>0&&(static_cast<unsigned char>(text_[i])&0xc0)==0x80)--i;text_.resize(i);}}
-  else {
-    std::string key;
-    if(selected_==3)key=" ";else utf8AppendCodepoint(codepoint(selected_),key);
-    if(text_.size()+key.size()<=bibleSearch::MAX_QUERY)text_+=key;
+  if(row_==0){
+    switch(col_){
+      case 0:setResult(ActivityResult(KeyboardResult{text_}));finish();return;
+      case 1:thai_=!thai_;shift_=false;break;
+      case 2:if(!text_.empty()){size_t i=text_.size()-1;while(i>0&&(static_cast<unsigned char>(text_[i])&0xc0)==0x80)--i;text_.resize(i);}break;
+      case 3:if(text_.size()<bibleSearch::MAX_QUERY)text_+=' ';break;
+      case 4:shift_=!shift_;break;
+    }
+  }else{
+    const auto keys=searchKeys::keys(thai_,shift_,row_);
+    if(col_>=0&&col_<static_cast<int>(keys.size())){
+      uint32_t cp=keys[col_];if(!thai_&&shift_&&cp>='a'&&cp<='z')cp-=32;
+      std::string key;utf8AppendCodepoint(cp,key);
+      if(text_.size()+key.size()<=bibleSearch::MAX_QUERY)text_+=key;
+    }
   }
   requestUpdate();
 }
 void SearchKeyboardActivity::loop(){
   using B=MappedInputManager::Button;
-  if(mappedInput.wasReleased(B::Back)){
-    if(choosingKey_){choosingKey_=false;requestUpdate();return;}
-    ActivityResult cancelled;cancelled.isCancelled=true;setResult(std::move(cancelled));finish();return;
-  }
-  if(mappedInput.wasReleased(B::Confirm)){
-    if(!choosingKey_){choosingKey_=true;selected_=rowStart();requestUpdate();}
-    else activate();
-    return;
-  }
-  int delta=0;
-  if(mappedInput.wasReleased(B::NavPrevious))delta=-1;
-  else if(mappedInput.wasReleased(B::NavNext))delta=1;
-  if(!delta)return;
-  if(choosingKey_){
-    const int n=rowSize(),start=rowStart();
-    selected_=start+(selected_-start+n+delta)%n;
-  }else{
-    const int rows=1+(count()-ACTIONS+COLS-1)/COLS;
-    row_=(row_+rows+delta)%rows;selected_=rowStart();
-  }
+  if(mappedInput.wasLongPressed(B::Confirm,700)){setResult(ActivityResult(KeyboardResult{text_}));finish();return;}
+  if(mappedInput.wasReleased(B::Back)){ActivityResult cancelled;cancelled.isCancelled=true;setResult(std::move(cancelled));finish();return;}
+  if(mappedInput.wasReleased(B::Confirm)){activate();return;}
+  int dy=0,dx=0;
+  if(mappedInput.wasReleased(B::ScreenUp))dy=-1;
+  else if(mappedInput.wasReleased(B::ScreenDown))dy=1;
+  else if(mappedInput.wasReleased(B::ScreenLeft))dx=-1;
+  else if(mappedInput.wasReleased(B::ScreenRight))dx=1;
+  if(dy){const int n=searchKeys::size(thai_,shift_,row_);row_=(row_+searchKeys::rows+dy)%searchKeys::rows;
+    col_=searchKeys::vertical(col_,n,searchKeys::size(thai_,shift_,row_));}
+  else if(dx){col_+=dx;const int n=searchKeys::size(thai_,shift_,row_);
+    if(col_<0){row_=(row_+searchKeys::rows-1)%searchKeys::rows;col_=searchKeys::size(thai_,shift_,row_)-1;}
+    else if(col_>=n){row_=(row_+1)%searchKeys::rows;col_=0;}}
+  else return;
   requestUpdate();
 }
 void SearchKeyboardActivity::render(RenderLock&&){
   renderer.clearScreen();
   const auto& m=UITheme::getInstance().getMetrics();
-  const auto content=UITheme::getInstance().getContentArea(renderer);
+  const auto area=UITheme::getInstance().getContentArea(renderer);
   const int w=renderer.getScreenWidth(),lh=renderer.getLineHeight(UI_10_FONT_ID);
   const int top=m.topPadding+m.headerHeight+m.verticalSpacing;
-  const int bottom=renderer.getScreenHeight()-m.buttonHintsHeight-m.verticalSpacing;
+  const int bottom=area.y+area.height-m.buttonHintsHeight-m.verticalSpacing;
   GUI.drawHeader(renderer,Rect{0,m.topPadding,w,m.headerHeight},title_.c_str(),nullptr,false);
-  auto preview=renderer.wrappedText(UI_10_FONT_ID,text_.c_str(),content.width-12,2);
-  int y=top;
-  for(const auto& l:preview){renderer.drawText(UI_10_FONT_ID,content.x+6,y,l.c_str());y+=lh;}
-  y=top+2*lh+6;
-  renderer.drawCenteredText(UI_10_FONT_ID,y,choosingKey_?tr(STR_SEARCH_KEY_PICK):tr(STR_SEARCH_ROW_PICK));
-  y+=lh+6;
-  const int cw=(content.width-8)/COLS,ch=renderer.getLineHeight(UI_12_FONT_ID)+8;
-  const int total=1+(count()-ACTIONS+COLS-1)/COLS;
-  const int rows=std::max(1,(bottom-y)/ch),first=std::max(0,std::min(row_-rows/2,total-rows));
-  for(int row=first;row<total&&row<first+rows;++row){
-   const int start=row==0?0:ACTIONS+(row-1)*COLS;
-   const int n=row==0?ACTIONS:std::min(COLS,count()-start);
-   for(int col=0;col<n;++col){
-    const int i=start+col;
-    const int x=content.x+4+col*cw,yy=y+(row-first)*ch;
-    std::string label;
-    if(i==0)label="OK";else if(i==1)label=thai_?"EN":"TH";else if(i==2)label="DEL";else if(i==3)label="SP";
-    else {
-      const auto cp=codepoint(i);
-      if(utf8IsCombiningMark(cp))utf8AppendCodepoint(0x0E01,label);
-      utf8AppendCodepoint(cp,label);
-    }
-    const bool active=choosingKey_?i==selected_:row==row_;
-    if(active)renderer.fillRect(x,yy,cw-2,ch-2,true);
-    else renderer.drawRect(x,yy,cw-2,ch-2);
-    const int font=row==0?UI_10_FONT_ID:UI_12_FONT_ID;
-    renderer.drawText(font,x+(cw-renderer.getTextWidth(font,label.c_str()))/2,yy+3,label.c_str(),!active);
-   }
+  const int x=area.x+5,width=area.width-10;
+  renderer.drawRect(x,top,width,2*lh+12);
+  // Show the tail so new characters remain visible.
+  std::string tail=text_;
+  while(!tail.empty()&&renderer.getTextWidth(UI_10_FONT_ID,tail.c_str())>2*(width-12)){
+    size_t n=1;while(n<tail.size()&&(static_cast<unsigned char>(tail[n])&0xc0)==0x80)++n;tail.erase(0,n);
   }
-  const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
+  int y=top+6;
+  for(const auto& l:renderer.wrappedText(UI_10_FONT_ID,tail.c_str(),width-12,2)){
+    renderer.drawText(UI_10_FONT_ID,x+6,y,l.c_str());y+=lh;
+  }
+  y=top+2*lh+18;
+  const int ch=std::max(1,std::min(62,(bottom-y)/searchKeys::rows));
+  for(int row=0;row<searchKeys::rows;++row){
+    const int n=searchKeys::size(thai_,shift_,row),cw=width/n;
+    const int start=x+(width-n*cw)/2;
+    const char* actions[]={"OK",thai_?"EN":"TH","DEL","SP",shift_?"abc":"SHIFT"};
+    for(int col=0;col<n;++col){
+      const int xx=start+col*cw,yy=y+row*ch;
+      if(ch<4||cw<4)continue;
+      const bool active=row==row_&&col==col_;
+      if(active)renderer.fillRect(xx,yy,cw-2,ch-2,true);else renderer.drawRect(xx,yy,cw-2,ch-2);
+      std::string label;
+      if(row==0)label=actions[col];
+      else {uint32_t cp=searchKeys::keys(thai_,shift_,row)[col];
+        if(!thai_&&shift_&&cp>='a'&&cp<='z')cp-=32;
+        if(utf8IsCombiningMark(cp))utf8AppendCodepoint(0x0E01,label);
+        utf8AppendCodepoint(cp,label);}
+      const int font=UI_10_FONT_ID;
+      UITheme::drawCenteredWrappedText(renderer,Rect{xx+1,yy+1,cw-4,ch-4},font,label.c_str(),1,!active);
+    }
+  }
+  const auto hints=mappedInput.mapDirectionalLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer();
 }

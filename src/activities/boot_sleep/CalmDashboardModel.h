@@ -4,10 +4,11 @@
 #include <algorithm>
 
 namespace calmDashboard {
-enum Widget : uint16_t { Clock=1, Date=2, Battery=4, Weather=8, Verse=16, Reading=32, Calendar=64, Plan=128 };
-constexpr uint16_t ALL=255;
+enum Widget : uint16_t { Clock=1, Date=2, Battery=4, Weather=8, Verse=16, Reading=32, Calendar=64, Plan=128, Cover=256 };
+constexpr uint16_t ALL=511;
+enum class MenuTheme:uint8_t { System, Minimal, Cards };
 constexpr uint16_t presets[]={Clock|Date|Battery|Weather,
-  Clock|Date|Battery|Reading|Weather,Clock|Date|Battery|Verse|Plan|Reading,ALL};
+  Clock|Date|Battery|Cover|Verse|Weather,Clock|Date|Battery|Verse|Plan|Reading,ALL};
 // ESP32 int32_t can be long while host int32_t is int. Keep a single
 // explicit arithmetic type, and return zero for unusable drawing bounds.
 constexpr int clockScale(int width,int height,int32_t advanceFP,int top) {
@@ -19,11 +20,12 @@ constexpr int clockScale(int width,int height,int32_t advanceFP,int top) {
 struct Preferences {
   uint16_t mask=presets[0];
   bool dark=false, buddhist=false, home=true;
+  MenuTheme menuTheme=MenuTheme::Cards;
   bool has(uint16_t flag)const{return (mask&flag)!=0;}
-  bool valid()const{return mask>0&&(mask&~ALL)==0;}
+  bool valid()const{return mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=2;}
   void toggle(uint16_t flag){const uint16_t next=mask^flag;if(next>0&&(next&~ALL)==0)mask=next;}
 };
-enum Group : uint8_t { Header, Forecast, Scripture, ReadingGoal, Month, BiblePlan, Count };
+enum Group : uint8_t { Header, Forecast, Scripture, ReadingGoal, Month, BiblePlan, BookCover, Count };
 struct Slot {int y=0,height=0;};
 struct Layout {
   std::array<Slot,Count> slots{};
@@ -32,8 +34,8 @@ struct Layout {
   bool make(const Preferences& p,int top,int height,int line){
     slots={};
     if(line<=0||height<=0||!p.valid())return false;
-    const bool active[]={p.has(Clock|Date|Battery),p.has(Weather),p.has(Verse),p.has(Reading),p.has(Calendar),p.has(Plan)};
-    const int weight[]={3,2,4,2,3,2};
+    const bool active[]={p.has(Clock|Date|Battery),p.has(Weather),p.has(Verse),p.has(Reading),p.has(Calendar),p.has(Plan),p.has(Cover)};
+    const int weight[]={3,2,4,2,3,2,5};
     int count=0,weights=0;
     for(int i=0;i<Count;++i)if(active[i]){++count;weights+=weight[i];}
     if(!count)return false;

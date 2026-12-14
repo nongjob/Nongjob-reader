@@ -1,6 +1,9 @@
 #include "SmartSleepDashboard.h"
 
 #include <Arduino.h>
+#include <Bitmap.h>
+#include "RecentBooksStore.h"
+#include "util/BookProgress.h"
 #include <ArduinoJson.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -151,13 +154,14 @@ calmDashboard::Preferences loadPreferences(){
     calmDashboard::Preferences q;
     q.mask=d["mask"].as<uint16_t>();q.dark=d["dark"]|false;
     q.buddhist=d["buddhist"]|false;q.home=d["home"]|true;
+    const unsigned theme=d["menuTheme"]|2u;q.menuTheme=static_cast<calmDashboard::MenuTheme>(theme<=2?theme:2);
     if(q.valid())p=q;
   }
   return p;
 }
 bool savePreferences(const calmDashboard::Preferences& p){
   if(!p.valid())return false;
-  JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;
+  JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;d["menuTheme"]=static_cast<unsigned>(p.menuTheme);
   return writeJson(PREFS,d);
 }
 namespace {
@@ -209,9 +213,8 @@ void renderLargeClock(GfxRenderer& renderer,const char* text,int x,int y,int wid
     cursor+=renderer.drawScaledCodepoint(font,*p,style,cursor,baseline,scale);
 }
 HomeSnapshot loadHomeSnapshot(){
-  HomeSnapshot data;data.enabled=loadPreferences().home;
+  HomeSnapshot data;const auto prefs=loadPreferences();data.enabled=prefs.home;data.theme=prefs.menuTheme;
   if(!data.enabled)return data;
-  const auto prefs=loadPreferences();
   const auto now=utcNow();tm local{};char stamp[64];
   if(now>=MIN_DATE&&localtime_r(&now,&local)){
     strftime(stamp,sizeof(stamp),SETTINGS.clockFormat==1?"%I:%M %p":"%H:%M",&local);
@@ -401,6 +404,34 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
         const auto& d=w.days[day];snprintf(buf,sizeof(buf),"%s  %.0f/%.0f C  %d%%",d.date.c_str()+5,d.high,d.low,d.rain);
         if(!cardLine(slot,y,UI_10_FONT_ID,buf))break;
       }
+    }
+  }
+  if(const auto slot=frame(BookCover);slot.height){
+    const auto& books=RECENT_BOOKS.getBooks();
+    if(books.empty()){int y=slot.y+5;cardLine(slot,y,UI_10_FONT_ID,tr(STR_NO_OPEN_BOOK));}
+    else{
+      const auto& book=books.front();
+      const int coverHeight=slot.height-12,coverWidth=std::min(width/3,coverHeight*2/3);
+      bool drawn=false;
+      if(coverHeight>=24&&coverWidth>=16&&!book.coverBmpPath.empty()){
+        for(int size:{226,400,120}){
+          HalFile file;
+          const auto path=UITheme::getCoverThumbPath(book.coverBmpPath,size);
+          if(!Storage.openFileForRead("DASH",path,file))continue;
+          Bitmap bitmap(file);
+          if(bitmap.parseHeaders()==BmpReaderError::Ok)
+            drawn=renderer.drawBitmap(bitmap,x+8,slot.y+6,coverWidth,coverHeight);
+          file.close();if(drawn)break;
+        }
+      }
+      const int tx=drawn?x+coverWidth+20:x+8,tw=x+width-8-tx;
+      int yy=slot.y+6;
+      const int n=std::max(0,(slot.height-12-line)/(body+2));
+      if(n>0)for(const auto& l:renderer.wrappedText(UI_12_FONT_ID,book.title.c_str(),tw,std::min(3,n))){
+        renderer.drawText(UI_12_FONT_ID,tx,yy,l.c_str());yy+=body+2;
+      }
+      const int percent=loadBookProgress(book.path);
+      if(percent>=0&&yy+line<=slot.y+slot.height-3){snprintf(buf,sizeof(buf),"%d%%",percent);renderer.drawText(UI_10_FONT_ID,tx,yy,buf);}
     }
   }
   if(const auto slot=frame(Scripture);slot.height){
