@@ -55,6 +55,9 @@ void BibleHomeActivity::loop() {
     startActivityForResult(std::make_unique<BibleSearchActivity>(renderer,mappedInput,selected == kCount-3),nullptr);
     return;
   }
+  if(selected==1||selected==2){
+    startActivityForResult(std::make_unique<BibleNavigationActivity>(renderer,mappedInput,selected),nullptr);return;
+  }
   const char* expanded[]={nullptr,"/bible/kjv-v1/old.epub","/bible/kjv-v1/new.epub","/bible/kjv-v1/plan30.epub","/bible/kjv-v1/plan90.epub","/bible/kjv-v1/plan365.epub"};
   if(selected>=1&&selected<=5&&!Storage.exists(kPaths[selected])&&Storage.exists(expanded[selected])){
     activityManager.goToReader(expanded[selected]);return;

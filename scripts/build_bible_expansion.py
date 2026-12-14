@@ -100,6 +100,9 @@ def make_pack(root, thai, english, require_complete=True):
         book_lines.append(f"{testament}|{code}|{title}")
         rows = []
         for ch, verses in chapters.items():
+            native = out / "text" / code / f"{ch}.txt"
+            native.parent.mkdir(parents=True, exist_ok=True)
+            native.write_text("".join(f"{v} | {th} | {en}\n" for v, th, en in verses), encoding="utf-8")
             rows.append(f"{ch}|{offsets[testament]}|" + ",".join(str(v[0]) for v in verses))
             offsets[testament] += 1
         (nav / (code+".txt")).write_text("\n".join(rows)+"\n", encoding="utf-8")
@@ -125,7 +128,7 @@ def make_pack(root, thai, english, require_complete=True):
     (root/"INSTALL-BIBLE.txt").write_text(
         "Merge the bible folder into your SD root. Keep the original Starter Pack and your files. "
         "The new kjv-v1 folder is separate; do not replace older EPUBs. "
-        "New firmware uses the add-on for direct book/chapter/verse selection. "
+        "New firmware reads native chapter TXT files under kjv-v1/text; retain nav and SOURCE.txt. "
         "Existing /bible.txt and /bible/verses.txt take precedence. "
         "The Bible daily selection is a sample, not a devotional commentary. "
         "Both texts retain source attribution. Non-commercial use only.\n"+report+"\n",encoding="utf-8")

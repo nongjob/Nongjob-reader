@@ -17,6 +17,8 @@ class ExpansionTest(unittest.TestCase):
             out=root/"bible"/"kjv-v1"
             self.assertEqual((out/"nav"/"GEN.txt").read_text(),"1|0|1,3\n")
             self.assertEqual((out/"nav"/"JHN.txt").read_text(),"3|0|16\n")
+            self.assertEqual((out/"text"/"GEN"/"1.txt").read_text(),"1 | ไทย​! | English.\n3 | อีกข้อ. | More.\n")
+            self.assertEqual((out/"text"/"JHN"/"3.txt").read_text(),"16 | ไทย? | English?\n")
             with zipfile.ZipFile(out/"old.epub") as z:
                 data=z.read("OEBPS/c1.xhtml").decode()
                 self.assertIn('id="v3"',data)

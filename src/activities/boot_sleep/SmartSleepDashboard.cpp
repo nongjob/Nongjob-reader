@@ -300,17 +300,40 @@ bool setLocation(const char* name,double lat,double lon) {
 }
 
 void renderForecast(GfxRenderer& renderer,int top,int bottom) {
-  Location loc; CachedWeather w;
-  const int line=renderer.getLineHeight(UI_10_FONT_ID);
-  int y=top; char buf[100];
+  Location loc;CachedWeather w;
+  const Rect area=UITheme::getInstance().getContentArea(renderer);
+  const int x=area.x+12,width=area.width-24;
+  const int line=renderer.getLineHeight(UI_10_FONT_ID),body=renderer.getLineHeight(UI_12_FONT_ID);
+  const bool th=I18N.getLanguage()==Language::TH;
+  int y=top;char buf[100];
   auto center=[&](const char* text){if(y+line<=bottom)renderer.drawCenteredText(UI_10_FONT_ID,y,text);y+=line+4;};
-  if(!location(loc)||!cached(loc,w)){center("No cached forecast");center("Select city; connect Wi-Fi");center("Forecast refreshes at sleep");return;}
-  center(loc.name.c_str());
-  snprintf(buf,sizeof(buf),"%.0f C | %s",w.temp,description(w.code));center(buf);
-  for(int i=0;i<w.count;++i){const auto& d=w.days[i];snprintf(buf,sizeof(buf),"%s %.0f/%.0f C %d%%",d.date.c_str()+5,d.high,d.low,d.rain);center(buf);}
+  if(!location(loc)||!cached(loc,w)){center(th?"ยังไม่มีข้อมูลพยากรณ์":"No cached forecast");center(th?"เลือกเมืองและเชื่อม Wi-Fi":"Select city; connect Wi-Fi");return;}
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,body+8},UI_12_FONT_ID,loc.name.c_str(),1);
+  y+=body+10;
+  const int hero=std::min(85,std::max(body,(bottom-y-(w.count+2)*(line+6))/2));
+  snprintf(buf,sizeof(buf),"%.0f C",w.temp);
+  if(y+hero+line+8<bottom){renderLargeClock(renderer,buf,x,y,width,hero);y+=hero+3;}
+  else center(buf);
+  center(description(w.code));
+  const int row=std::max(1,std::min(52,(bottom-y-2*(line+5))/std::max(1,w.count)));
+  if(y+line+4<=bottom){
+    renderer.drawLine(x,y,x+width,y,1,true);y+=4;
+    renderer.drawText(UI_10_FONT_ID,x,y,th?"วันที่":"Date");
+    renderer.drawText(UI_10_FONT_ID,x+width*35/100,y,th?"สูง / ต่ำ":"High / Low");
+    renderer.drawText(UI_10_FONT_ID,x+width*78/100,y,th?"ฝน":"Rain");
+    y+=line+5;
+  }
+  for(int i=0;i<w.count&&row>=line&&y+row<=bottom-line-4;++i){
+    const auto& d=w.days[i];const int yy=y+(row-line)/2;
+    renderer.drawText(UI_10_FONT_ID,x,yy,d.date.c_str()+5);
+    snprintf(buf,sizeof(buf),"%.0f / %.0f",d.high,d.low);renderer.drawText(UI_10_FONT_ID,x+width*35/100,yy,buf);
+    snprintf(buf,sizeof(buf),"%d%%",d.rain);renderer.drawText(UI_10_FONT_ID,x+width*78/100,yy,buf);
+    renderer.drawLine(x,y+row-1,x+width,y+row-1,1,true);y+=row;
+  }
   const time_t now=utcNow();
-  center(now<w.fetched||now-w.fetched>=REFRESH_SECONDS?"Cached | Open-Meteo":"Updated | Open-Meteo");
+  if(y+line<=bottom)center(now<w.fetched||now-w.fetched>=REFRESH_SECONDS?"Cached | Open-Meteo":"Updated | Open-Meteo");
 }
+
 namespace {
 void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,bool preview){
   using namespace calmDashboard;

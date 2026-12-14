@@ -70,6 +70,7 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   items.push_back({MenuAction::MANUAL_PAGE_STEP, StrId::STR_MANUAL_PAGE_STEP});
   items.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
   items.push_back({MenuAction::SEARCH_TEXT, StrId::STR_BOOK_SEARCH});
+  items.push_back({MenuAction::TRANSLATE, StrId::STR_DICT_TRANSLATE});
   if (hasFootnotes) {
     items.push_back({MenuAction::FOOTNOTES, StrId::STR_FOOTNOTES});
   }

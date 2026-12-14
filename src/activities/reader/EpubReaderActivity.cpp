@@ -34,6 +34,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DictionaryWordSelectActivity.h"
+#include "activities/home/DictionaryLookupActivity.h"
 #include "EpubReaderBookmarksActivity.h"
 #include "EpubReaderChapterSelectionActivity.h"
 #include "EpubSearchActivity.h"
@@ -1441,6 +1442,11 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
               jumpToPercent(std::get<PercentResult>(result.data).percent);
             }
           });
+      break;
+    }
+    case EpubReaderMenuActivity::MenuAction::TRANSLATE: {
+      if(auto a=makeUniqueNoThrow<DictionaryLookupActivity>(renderer,mappedInput))
+        startActivityForResult(std::move(a),[this](const ActivityResult&){requestUpdate();});
       break;
     }
     case EpubReaderMenuActivity::MenuAction::DICTIONARY: {

@@ -181,15 +181,31 @@ void PocketCompanionActivity::render(RenderLock&&){
   } else if(view==View::Calendar){
     if(!hasDate)center(tr(STR_POCKET_SET_CLOCK));
     else {
-      snprintf(buf,sizeof(buf),"%02d / %d %s",month,year+(be?543:0),be?"BE":"CE");center(buf);
-      const int cell=std::min((content.width-12)/7,std::max(1,(bottom-y)/7)),x=(w-cell*7)/2;
-      const char* days[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
-      for(int i=0;i<7;++i)renderer.drawText(UI_10_FONT_ID,x+i*cell+(cell-renderer.getTextWidth(UI_10_FONT_ID,days[i]))/2,y,days[i]);
-      y+=cell;
-      for(int d=1;d<=pocket::daysInMonth(year,month);++d){int pos=pocket::weekday(year,month,1)+d-1,xx=x+pos%7*cell,yy=y+pos/7*cell;
-        if(year==todayYear&&month==todayMonth&&d==todayDay)renderer.drawRect(xx,yy,cell,cell);
-        number(d,xx,yy+(cell-lh)/2,cell);
+      const bool th=I18N.getLanguage()==Language::TH;
+      const char* enMonths[]={"January","February","March","April","May","June","July","August","September","October","November","December"};
+      const char* thMonths[]={"มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"};
+      const int big=renderer.getLineHeight(UI_12_FONT_ID);
+      snprintf(buf,sizeof(buf),"%s %d",th?thMonths[month-1]:enMonths[month-1],year+(be?543:0));
+      UITheme::drawCenteredWrappedText(renderer,Rect{content.x+6,y,content.width-12,big+10},UI_12_FONT_ID,buf,1);
+      y+=big+16;
+      const int cell=std::min((content.width-20)/7,std::max(1,(bottom-y-lh-12)/7)),x=content.x+(content.width-cell*7)/2;
+      const char* enDays[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
+      const char* thDays[]={"อา","จ","อ","พ","พฤ","ศ","ส"};
+      for(int i=0;i<7;++i){
+        const char* label=th?thDays[i]:enDays[i];
+        renderer.drawText(UI_10_FONT_ID,x+i*cell+(cell-renderer.getTextWidth(UI_10_FONT_ID,label))/2,y,label);
       }
+      y+=lh+8;renderer.drawLine(x,y,x+cell*7,y,1,true);y+=4;
+      for(int d=1;d<=pocket::daysInMonth(year,month);++d){
+        const int pos=pocket::weekday(year,month,1)+d-1,xx=x+pos%7*cell,yy=y+pos/7*cell;
+        const bool today=year==todayYear&&month==todayMonth&&d==todayDay;
+        const int font=cell>=big+6?UI_12_FONT_ID:UI_10_FONT_ID;
+        if(today&&cell>6)renderer.fillRect(xx+2,yy+2,cell-4,cell-4,true);
+        snprintf(buf,sizeof(buf),"%d",d);
+        renderer.drawText(font,xx+(cell-renderer.getTextWidth(font,buf))/2,yy+(cell-renderer.getLineHeight(font))/2,buf,!today);
+      }
+      y+=cell*6;
+      if(y+lh<=bottom)center(be?"BE":"CE");
     }
   } else if(view==View::Weather){
     smartSleep::renderForecast(renderer,top,bottom);
