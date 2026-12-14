@@ -18,6 +18,10 @@ jobs:
           submodules: recursive
       - name: Validate Bible EPUB generator
         run: python3 test/test_bible_epub.py
+      - name: Validate SD backup and restore
+        run: python3 scripts/sd_backup.py self-test
+      - name: Validate Bible expansion generator
+        run: python3 test/test_bible_expansion.py
       - name: Configure host regression tests
         run: cmake -S test -B build-reader-tests -DCMAKE_BUILD_TYPE=Release
       - name: Build focused reader tests
