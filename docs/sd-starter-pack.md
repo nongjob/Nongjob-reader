@@ -13,3 +13,6 @@ No full Bible or dictionary text is committed to the firmware repository. A full
 
 ## Combined starter archive
 The separate **Build Nongjob SD Starter Pack** action builds the two Thai font families, downloads the unmodified Thai KJV EPUB from eBible, and converts pinned NECTEC source XML to English-Thai and Thai-English StarDict files with the required license notices. The archive is published only after the synthetic index test, font-size checks, upstream download and EPUB validation succeed. It does not contain separate testament EPUBs, verse search data or reading plans. Use the latest successful artifact, not an in-progress run. No existing SD data is touched by the builder.
+
+## When the Bible download is blocked
+Use the separate `nongjob-sd-fonts-dictionaries` artifact if it successfully builds. Download the Thai KJV EPUB directly from the official translator's software page https://www.thaipope.org/tsoftware.html (EPUB link https://www.thaipope.org/modules/thai.epub), or eBible's official page. Install unchanged as `/bible/full.epub`. The complete `nongjob-sd-starter` artifact is only uploaded after a valid original EPUB is acquired.
