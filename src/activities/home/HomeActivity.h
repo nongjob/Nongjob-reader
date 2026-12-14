@@ -34,7 +34,7 @@ class HomeActivity final : public Activity {
   calmDashboard::CarouselStyle carouselStyle_=calmDashboard::CarouselStyle::Soft;
   pocketCarousel::State carouselState_;
   DailyVerseSource carouselVerse_;
-  std::string dailyLabel_,dailyText_;
+  std::string dailyLabel_,dailyText_,dailyId_;
   int calendarOffset_=0;
   bool calendarBE_=false,dualEra_=true;
   personal::Pack contentPack_=personal::Pack::Bible;

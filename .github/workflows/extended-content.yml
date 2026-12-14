@@ -1,0 +1,45 @@
+name: Extended Offline Corpora
+on:
+  push:
+    paths:
+      - scripts/build_complete_corpora.py
+      - scripts/build_personal_content.py
+      - .github/workflows/extended-content.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quran:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate complete Arabic text and download official translations
+        run: python3 scripts/build_complete_corpora.py quran-sd --quran
+      - name: Verify manifest
+        run: cd quran-sd && sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nongjob-quran-complete
+          path: quran-sd/
+          if-no-files-found: error
+  pali:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch pinned Pali root texts
+        run: |
+          git init bilara
+          git -C bilara remote add origin https://github.com/suttacentral/bilara-data.git
+          git -C bilara sparse-checkout init --no-cone
+          printf '/LICENSE.md\n/root/pli/ms/\n' | git -C bilara sparse-checkout set --no-cone --stdin
+          git -C bilara fetch --depth=1 --filter=blob:none origin 0955fb8133bcc883ae21768d152806f7b062fd02
+          git -C bilara checkout --detach FETCH_HEAD
+      - name: Build complete available Pali root library
+        run: python3 scripts/build_complete_corpora.py pali-sd --bilara bilara
+      - name: Verify manifest
+        run: cd pali-sd && sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nongjob-tipitaka-pali-library
+          path: pali-sd/
+          if-no-files-found: error

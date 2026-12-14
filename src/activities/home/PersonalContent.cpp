@@ -66,13 +66,14 @@ bool loadText(Pack p,const std::string& id,std::string& text){
   if(!Storage.readFileToString("PACK",(root(p)+"text/"+id+".txt").c_str(),maxText,text)||text.empty()||text.size()>maxText||!validUtf8(text,true)){text.clear();return false;}
   return true;
 }
-bool daily(Pack p,std::string& label,std::string& text){
+bool daily(Pack p,std::string& label,std::string& text,std::string* id){
+  if(id)id->clear();
   label.clear();text.clear();
   const int count=countIndex(p);if(count<=0)return false;
   time_t now=time(nullptr),rtc;if(halClock.utcNow(rtc)&&rtc>=1704067200)now=rtc;
   tm t{};unsigned seed=0;if(now>=1704067200&&localtime_r(&now,&t))seed=unsigned(t.tm_year+1900)*366u+unsigned(t.tm_yday);
   std::vector<Entry> entries;if(!loadWindow(p,seed%static_cast<unsigned>(count),1,entries))return false;
-  const auto& e=entries.front();label=e.label;return loadText(p,e.id,text);
+  const auto& e=entries.front();label=e.label;if(id)*id=e.id;return loadText(p,e.id,text);
 }
 bool loadLunarMonth(int year,int month,std::array<Lunar,31>& out){
   out={};

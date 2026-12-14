@@ -22,6 +22,7 @@
 #include "CrossPointSettings.h"
 #include "activities/home/DailyVerseActivity.h"
 #include "activities/home/PersonalContent.h"
+#include "activities/home/TarotArt.h"
 #include "fontIds.h"
 #include "components/UITheme.h"
 #include "sync/ReadingSessionLog.h"
@@ -581,10 +582,11 @@ void drawDaily(GfxRenderer& renderer,const calmDashboard::Preferences& p,bool sc
   if(bible){renderer.drawLine(cx,markY,cx,markY+31,modern?3:2,true);renderer.drawLine(cx-10,markY+11,cx+10,markY+11,modern?3:2,true);}
   else if(p.contentPack==personal::Pack::Tarot){renderer.drawRoundedRect(cx-15,markY,30,39,1,3,true);renderer.drawLine(cx,markY+8,cx,markY+31,true);renderer.drawLine(cx-9,markY+19,cx+9,markY+19,true);}
   else {renderer.drawRect(cx-17,markY+5,34,24);renderer.drawLine(cx,markY+5,cx,markY+29,true);}
-  std::string ref,primary,secondary;
+  std::string ref,primary,secondary,cardId;
   if(bible){DailyVerseSource source;source.loadDaily();ref=source.reference();const bool th=I18N.getLanguage()==Language::TH;primary=th?source.thai():source.english();secondary=th?source.english():source.thai();if(primary.empty()){primary=secondary;secondary.clear();}}
-  else if(!personal::daily(p.contentPack,ref,primary)){ref=personal::packName(p.contentPack);primary=loc("ติดตั้งชุดข้อมูลบน SD Card","Install the content pack on SD Card");}
-  const int first=markY+49,last=f.y+f.h-4*f.line-24;
+  else if(!personal::daily(p.contentPack,ref,primary,&cardId)){ref=personal::packName(p.contentPack);primary=loc("ติดตั้งชุดข้อมูลบน SD Card","Install the content pack on SD Card");}
+  int first=markY+49;const int last=f.y+f.h-4*f.line-24;
+  if(!bible&&p.contentPack==personal::Pack::Tarot&&last-first>180){const int h=std::min(150,(last-first)/2);if(tarotArt::draw(renderer,cardId,f.x,first,f.w,h))first+=h+8;}
   const bool both=bible&&style==V::Bilingual&&!secondary.empty();
   const int gap=f.body+6,subGap=f.line+4;
   if(last>first+gap){

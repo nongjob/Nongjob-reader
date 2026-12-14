@@ -1,5 +1,6 @@
 #include "PersonalContentActivity.h"
 #include "PocketCarouselModel.h"
+#include "TarotArt.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include <I18n.h>
@@ -11,11 +12,11 @@ bool PersonalContentActivity::open(int n){
   std::vector<personal::Entry> entry;
   if(!personal::loadWindow(pack_,n,1,entry))return false;
   std::string text;if(!personal::loadText(pack_,entry.front().id,text))return false;
-  selected_=n;title_=entry.front().label;text_=std::move(text);reading_=true;page_=0;return true;
+  selected_=n;id_=entry.front().id;title_=entry.front().label;text_=std::move(text);reading_=true;page_=0;return true;
 }
 void PersonalContentActivity::onEnter(){
   Activity::onEnter();count_=personal::countIndex(pack_);error_=count_<=0;
-  if(!error_&&daily_){error_=!personal::daily(pack_,title_,text_);reading_=!error_;}
+  if(!error_&&daily_){error_=!personal::daily(pack_,title_,text_,&id_);reading_=!error_;}
   requestUpdate();
 }
 void PersonalContentActivity::loop(){
@@ -30,7 +31,7 @@ void PersonalContentActivity::loop(){
   if(!(prev||next||ok))return;
   RenderLock lock;
   if(error_){
-    if(ok){count_=personal::countIndex(pack_);windowFirst_=-1;error_=count_<=0;if(!error_&&daily_){error_=!personal::daily(pack_,title_,text_);reading_=!error_;}else if(!error_){reading_=false;selected_=std::clamp(selected_,0,count_-1);}}
+    if(ok){count_=personal::countIndex(pack_);windowFirst_=-1;error_=count_<=0;if(!error_&&daily_){error_=!personal::daily(pack_,title_,text_,&id_);reading_=!error_;}else if(!error_){reading_=false;selected_=std::clamp(selected_,0,count_-1);}}
     else if(count_>0&&!daily_){reading_=false;error_=false;selected_=pocketCarousel::State::wrap(selected_+(prev?-1:1),count_);}
     requestUpdate();return;
   }
@@ -58,6 +59,7 @@ void PersonalContentActivity::render(RenderLock&&){
   }else if(reading_){
     UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,2*lh},UI_12_FONT_ID,title_.c_str(),2);y+=2*lh+8;
     renderer.drawLine(x,y,x+w,y,true);y+=10;
+    if(pack_==personal::Pack::Tarot&&end-y>=4*lh+100){const int h=std::min(150,(end-y)/3);if(tarotArt::draw(renderer,id_,x,y,w,h))y+=h+8;}
     const int line=lh+5,per=std::max(1,(end-y)/line);
     const auto lines=renderer.wrappedText(UI_12_FONT_ID,text_.c_str(),w,512);
     pages_=std::max(1,(static_cast<int>(lines.size())+per-1)/per);page_=std::clamp(page_,0,pages_-1);

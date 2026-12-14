@@ -170,7 +170,10 @@ def quran_import(root,path):
     for s in sorted(by):
         for i,g in enumerate(split_records(by[s],3900)):
             items.append((f"s{s:03d}-{i+1:03d}",f"Surah {s} | {g[0][0]}–{g[-1][0]}".replace("|","·"),"".join(row for _,row in g)))
-    return write_pack(root,"quran",items,"Source: https://tanzil.net/download/\n"+notice+"\n\nText preserved verbatim; reference labels and page breaks added. Arabic display must be verified on the target device.\n")
+    count=write_pack(root,"quran",items,"Source: https://tanzil.net/download/\n"+notice+"\n\nText preserved verbatim; reference labels and page breaks added. Arabic display must be verified on the target device.\n")
+    # Keep the source byte-for-byte, including the original copyright block.
+    (root/"content/quran/quran-source.txt").write_bytes(path.read_bytes())
+    return count
 
 def lunar_import(root,path,source):
     if not source.strip():raise ValueError("Provide the verified source and redistribution terms")

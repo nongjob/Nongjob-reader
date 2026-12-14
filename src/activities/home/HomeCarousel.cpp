@@ -2,6 +2,7 @@
 #include "PocketCompanionActivity.h"
 #include "PocketModels.h"
 #include "PersonalContentActivity.h"
+#include "TarotArt.h"
 #include "CompanionMenuUi.h"
 #include "BibleNavigationActivity.h"
 #include "BibleSearchActivity.h"
@@ -48,7 +49,7 @@ int HomeActivity::carouselCount()const{
   if(carouselState_.quick)return 6;
   switch(carouselState_.page){
     case Books:return hasContinueReading?4:3;
-    case Bible:return contentPack_==personal::Pack::Bible?7:2;
+    case Bible:return contentPack_==personal::Pack::Bible?7:contentPack_==personal::Pack::Quran?4:contentPack_==personal::Pack::Tipitaka?3:2;
     case Calendar:return 5;
     case Weather:return 3;
     case Games:return 3;
@@ -65,7 +66,7 @@ const char* HomeActivity::carouselLabel(int row)const{
   }
   switch(carouselState_.page){
     case Books:{const char* l[]={tr(STR_CONTINUE_READING),tr(STR_LIBRARY),local("รายการโปรด","Favorites"),tr(STR_BROWSE_FILES)};return l[row+(hasContinueReading?0:1)];}
-    case Bible:{if(contentPack_!=personal::Pack::Bible)return row==0?local("เนื้อหาวันนี้","Daily reading"):local("เปิดคลังเนื้อหา","Browse content");const char* l[]={local("อ่านพระคัมภีร์ต่อ","Continue scripture"),tr(STR_BIBLE_OLD),tr(STR_BIBLE_NEW),tr(STR_DAILY_VERSE),tr(STR_BIBLE_SEARCH),tr(STR_BIBLE_SAVED),tr(STR_BIBLE_PLAN_TRACKER)};return l[row];}
+    case Bible:{if(contentPack_!=personal::Pack::Bible){if(row==2)return contentPack_==personal::Pack::Quran?local("คำแปลไทย (EPUB)","Thai translation (EPUB)"):local("คลังบาลี (ไฟล์ EPUB)","Pali library (EPUB files)");if(row==3)return local("คำแปลอังกฤษ (EPUB)","English translation (EPUB)");return row==0?local("เนื้อหาวันนี้","Daily reading"):local("เปิดคลังเนื้อหา","Browse content");}const char* l[]={local("อ่านพระคัมภีร์ต่อ","Continue scripture"),tr(STR_BIBLE_OLD),tr(STR_BIBLE_NEW),tr(STR_DAILY_VERSE),tr(STR_BIBLE_SEARCH),tr(STR_BIBLE_SAVED),tr(STR_BIBLE_PLAN_TRACKER)};return l[row];}
     case Calendar:{const char* l[]={local("ปฏิทินรายเดือน","Monthly calendar"),local("พยากรณ์ 7 วัน","7-day forecast"),local("อัปเดตพยากรณ์","Update forecast"),tr(STR_POCKET_LOCATION),local("รูปแบบปี","Calendar era")};return l[row];}
     case Weather:{const char* l[]={local("พยากรณ์เต็ม","Full forecast"),tr(STR_POCKET_LOCATION),local("อัปเดตพยากรณ์","Update forecast")};return l[row];}
     case Games:{const char* l[]={"Sudoku","Blackjack","Tic Tac Toe"};return l[row];}
@@ -120,7 +121,13 @@ void HomeActivity::activateCarousel(int row){
       else onFileBrowserOpen();
       return;
     case Bible:
-      if(contentPack_!=personal::Pack::Bible){if(auto a=makeUniqueNoThrow<PersonalContentActivity>(renderer,mappedInput,contentPack_,row==0))startActivityForResult(std::move(a),nullptr);return;}
+      if(contentPack_!=personal::Pack::Bible){
+        if(row>=2){
+          if(contentPack_==personal::Pack::Quran){const char* path=row==2?"/content/quran/library/quran-th.epub":"/content/quran/library/quran-en.epub";if(Storage.exists(path)){onSelectBook(path);return;}}
+          onFileBrowserOpen();return;
+        }
+        if(auto a=makeUniqueNoThrow<PersonalContentActivity>(renderer,mappedInput,contentPack_,row==0))startActivityForResult(std::move(a),nullptr);return;
+      }
       if(row<=2){if(auto a=makeUniqueNoThrow<BibleNavigationActivity>(renderer,mappedInput,row==0?0:row,row==0))startActivityForResult(std::move(a),nullptr);}
       else if(row==3)activityManager.goToDailyVerse();
       else if(row==4||row==5){if(auto a=makeUniqueNoThrow<BibleSearchActivity>(renderer,mappedInput,row==5))startActivityForResult(std::move(a),nullptr);}
@@ -238,12 +245,13 @@ void HomeActivity::renderCarousel(){
   }else if(!quick&&p==Bible&&contentPack_!=personal::Pack::Bible){
     if(bottom-y>2*minRow+3*lh){
       centered(personal::packName(contentPack_),UI_12_FONT_ID);
-      companionMenu::icon(renderer,contentPack_==personal::Pack::Tarot?Icon::Cards:Icon::Book,x+(width-32)/2,y+5);y+=48;
+      if(!verseReady_){verseReady_=true;personal::daily(contentPack_,dailyLabel_,dailyText_,&dailyId_);}
+      if(contentPack_==personal::Pack::Tarot&&bottom-y-count*minRow>120&&tarotArt::draw(renderer,dailyId_,x,y,width,100))y+=108;
+      else{companionMenu::icon(renderer,contentPack_==personal::Pack::Tarot?Icon::Cards:Icon::Book,x+(width-32)/2,y+5);y+=48;}
       const auto path=std::string("/content/")+personal::packFolder(contentPack_)+"/index.txt";
-      if(!verseReady_){verseReady_=true;personal::daily(contentPack_,dailyLabel_,dailyText_);}
       if(!dailyLabel_.empty()&&!dailyText_.empty()){
         centered(dailyLabel_.c_str(),UI_12_FONT_ID);
-        const int n=std::max(0,std::min(4,(bottom-y-2*minRow)/(lh+5)));
+        const int n=std::max(0,std::min(4,(bottom-y-count*minRow)/(lh+5)));
         if(n)for(const auto& line:renderer.wrappedText(UI_12_FONT_ID,dailyText_.c_str(),width-12,n))centered(line.c_str(),UI_12_FONT_ID);
       }else centered(Storage.exists(path.c_str())?local("ตรวจสอบชุดข้อมูล","Check content files"):local("ติดตั้งชุดข้อมูลบน SD Card","Install content on SD Card"));
     }
