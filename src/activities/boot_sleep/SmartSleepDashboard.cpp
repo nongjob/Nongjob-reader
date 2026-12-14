@@ -21,6 +21,7 @@
 
 #include "CrossPointSettings.h"
 #include "activities/home/DailyVerseActivity.h"
+#include "activities/home/PersonalContent.h"
 #include "fontIds.h"
 #include "components/UITheme.h"
 #include "sync/ReadingSessionLog.h"
@@ -161,7 +162,7 @@ calmDashboard::Preferences loadPreferences(){
     q.contentPack=static_cast<personal::Pack>(personal::validPack(pack)?pack:1u);
     q.sleepStyle=static_cast<personal::SleepStyle>(personal::validSleep(sl)?sl:0u);
     q.verseStyle=static_cast<personal::VerseStyle>(personal::validVerse(vs)?vs:0u);
-    q.games=d["games"]|true;q.dualEra=d["dualEra"]|true;
+    q.games=d["games"]|true;q.dualEra=d["dualEra"]|true;q.shuffleSleep=d["shuffleSleep"]|false;
     if(q.valid())p=q;
   }
   return p;
@@ -169,7 +170,7 @@ calmDashboard::Preferences loadPreferences(){
 bool savePreferences(const calmDashboard::Preferences& p){
   if(!p.valid())return false;
   JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;d["carousel"]=p.carousel;d["carouselStyle"]=static_cast<unsigned>(p.carouselStyle);d["menuTheme"]=static_cast<unsigned>(p.menuTheme);
-  d["contentPack"]=static_cast<unsigned>(p.contentPack);d["sleepStyle"]=static_cast<unsigned>(p.sleepStyle);d["verseStyle"]=static_cast<unsigned>(p.verseStyle);d["games"]=p.games;d["dualEra"]=p.dualEra;
+  d["contentPack"]=static_cast<unsigned>(p.contentPack);d["sleepStyle"]=static_cast<unsigned>(p.sleepStyle);d["verseStyle"]=static_cast<unsigned>(p.verseStyle);d["games"]=p.games;d["dualEra"]=p.dualEra;d["shuffleSleep"]=p.shuffleSleep;
   return writeJson(PREFS,d);
 }
 namespace {
@@ -544,11 +545,159 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
   drawLine(renderer,UI_10_FONT_ID,x,bottom+4,width,preview?tr(STR_CALM_PREVIEW_BACK):tr(STR_CALM_SNAPSHOT));
   if(p.dark!=display.isInverted())renderer.invertScreen();
 }
-} // namespace
-void render(GfxRenderer& renderer){renderDashboard(renderer,loadPreferences(),false);}
-void renderDailyVerseSleep(GfxRenderer& renderer){
-  auto p=loadPreferences();p.mask=calmDashboard::Clock|calmDashboard::Date|calmDashboard::Battery|calmDashboard::Verse;
-  renderDashboard(renderer,p,false);
+
+// Dedicated lightweight renderers use the existing framebuffer and fonts.
+// The RTC and weather cache are snapshots at sleep time, never wake timers.
+const char* loc(const char* th,const char* en){return I18N.getLanguage()==Language::TH?th:en;}
+struct StudioFrame {
+  GfxRenderer& r;int x,y,w,h,line,body;
+  StudioFrame(GfxRenderer& renderer):r(renderer){
+    const auto a=UITheme::getInstance().getContentArea(r);x=a.x+12;y=a.y+12;w=a.width-24;h=a.height-24;line=r.getLineHeight(UI_10_FONT_ID);body=r.getLineHeight(UI_12_FONT_ID);
+  }
+  void center(int yy,const char* text,int font=UI_10_FONT_ID){
+    const int lh=r.getLineHeight(font);if(yy>=y&&yy+lh<=y+h)UITheme::drawCenteredWrappedText(r,Rect{x+8,yy,w-16,lh+2},font,text,1);
+  }
+  void rule(int yy,int left=4){if(yy>=y&&yy<y+h)r.drawLine(x+w/left,yy,x+w-w/left,yy,true);}
+  void clock(const char* text,int yy,int hh){if(hh>0&&yy>=y&&yy+hh<=y+h)renderLargeClock(r,text,x+8,yy,w-16,hh);}
+  void finish(bool dark){if(dark!=display.isInverted())r.invertScreen();}
+};
+void drawDaily(GfxRenderer& renderer,const calmDashboard::Preferences& p,bool scripture,bool preview){
+  renderer.clearScreen();StudioFrame f(renderer);if(f.w<90||f.h<120){f.center(f.y,loc("พักหน้าจอ","Sleeping"));f.finish(p.dark);return;}
+  const bool bible=scripture||p.contentPack==personal::Pack::Bible;
+  if(!bible&&p.contentPack==personal::Pack::None){f.center(f.y+f.h/2,loc("พักผ่อน","Rest well"),UI_12_FONT_ID);f.finish(p.dark);return;}
+  const auto style=bible?p.verseStyle:personal::VerseStyle::Devotion;
+  using V=personal::VerseStyle;
+  const bool dark=p.dark||style==V::Night,framed=style==V::Vintage,modern=style==V::Modern;
+  if(framed){renderer.drawRect(f.x,f.y,f.w,f.h,2,true);renderer.drawRect(f.x+5,f.y+5,f.w-10,f.h-10,true);}
+  const int cx=f.x+f.w/2,top=f.y+16;
+  f.center(top,bible?loc("ข้อพระคัมภีร์ประจำวัน","VERSE OF THE DAY"):personal::packName(p.contentPack));
+  const int markY=top+f.line+14;
+  if(bible){renderer.drawLine(cx,markY,cx,markY+31,modern?3:2,true);renderer.drawLine(cx-10,markY+11,cx+10,markY+11,modern?3:2,true);}
+  else if(p.contentPack==personal::Pack::Tarot){renderer.drawRoundedRect(cx-15,markY,30,39,1,3,true);renderer.drawLine(cx,markY+8,cx,markY+31,true);renderer.drawLine(cx-9,markY+19,cx+9,markY+19,true);}
+  else {renderer.drawRect(cx-17,markY+5,34,24);renderer.drawLine(cx,markY+5,cx,markY+29,true);}
+  std::string ref,primary,secondary;
+  if(bible){DailyVerseSource source;source.loadDaily();ref=source.reference();const bool th=I18N.getLanguage()==Language::TH;primary=th?source.thai():source.english();secondary=th?source.english():source.thai();if(primary.empty()){primary=secondary;secondary.clear();}}
+  else if(!personal::daily(p.contentPack,ref,primary)){ref=personal::packName(p.contentPack);primary=loc("ติดตั้งชุดข้อมูลบน SD Card","Install the content pack on SD Card");}
+  const int first=markY+49,last=f.y+f.h-4*f.line-24;
+  const bool both=bible&&style==V::Bilingual&&!secondary.empty();
+  const int gap=f.body+6,subGap=f.line+4;
+  if(last>first+gap){
+    const int avail=last-first,maxPrimary=std::max(1,(both?avail*3/5:avail)/gap);
+    const auto lines=renderer.wrappedText(UI_12_FONT_ID,primary.c_str(),f.w-36,std::min(24,maxPrimary));
+    const int subMax=both?std::max(0,(avail-static_cast<int>(lines.size())*gap-14)/subGap):0;
+    const auto sub=subMax>0?renderer.wrappedText(UI_10_FONT_ID,secondary.c_str(),f.w-36,std::min(16,subMax)):std::vector<std::string>{};
+    const int used=static_cast<int>(lines.size())*gap+(sub.empty()?0:14+static_cast<int>(sub.size())*subGap);
+    int y=first+std::max(0,(avail-used)/2);
+    for(const auto& s:lines){if(y+f.body>last)break;if(modern)renderer.drawText(UI_12_FONT_ID,f.x+18,y,s.c_str(),true,EpdFontFamily::BOLD);else f.center(y,s.c_str(),UI_12_FONT_ID);y+=gap;}
+    if(!sub.empty()){f.rule(y+2,3);y+=14;for(const auto& s:sub){if(y+f.line>last)break;f.center(y,s.c_str());y+=subGap;}}
+  }
+  if(style==V::Botanical){
+    for(int sign:{-1,1}){const int xx=cx+sign*(f.w/2-24),yy=last+f.line;
+      renderer.drawLine(xx,yy,xx+sign*8,yy-46,true);
+      for(int i=0;i<3;++i){const int ly=yy-8-i*13,lx=xx+sign*(i*2);renderer.drawLine(lx,ly,lx-sign*9,ly-9,true);renderer.drawLine(lx,ly,lx+sign*7,ly-13,true);}
+    }
+  }
+  f.rule(last+5,3);f.center(last+15,ref.c_str(),UI_12_FONT_ID);
+  tm local{};const auto now=utcNow();char buf[80];
+  if(p.has(calmDashboard::Date)&&now>=MIN_DATE&&localtime_r(&now,&local)){
+    snprintf(buf,sizeof(buf),"%02d/%02d/%d",local.tm_mday,local.tm_mon+1,local.tm_year+1900+(p.buddhist?543:0));f.center(f.y+f.h-2*f.line-8,buf);
+  }
+  if(preview)f.center(f.y+f.h-f.line-2,loc("OK ใช้รูปแบบนี้ | Back ยกเลิก","OK apply | Back cancel"));
+  else if(p.has(calmDashboard::Battery)){uint16_t battery=0;if(powerManager.readBatteryPercentage(battery)){snprintf(buf,sizeof(buf),"%u%%",static_cast<unsigned>(battery));f.center(f.y+f.h-f.line-2,buf);}}
+  f.finish(dark);
 }
-void renderPreview(GfxRenderer& renderer,const calmDashboard::Preferences& p){renderDashboard(renderer,p,true);}
+bool studioBitmap(GfxRenderer& r,const std::string& path,int x,int y,int w,int h){
+  if(w<16||h<16||path.empty())return false;
+  HalFile file;if(!Storage.openFileForRead("STUDIO",path.c_str(),file))return false;
+  Bitmap bm(file);bool ok=false;
+  if(file.size()<=2*1024*1024&&bm.parseHeaders()==BmpReaderError::Ok&&bm.getWidth()>0&&bm.getHeight()>0&&bm.getWidth()<=1024&&bm.getHeight()<=1024)ok=r.drawBitmap(bm,x,y,w,h);
+  file.close();return ok;
+}
+void renderStudio(GfxRenderer& renderer,calmDashboard::Preferences p,bool preview){
+  using S=personal::SleepStyle;
+  if(p.shuffleSleep&&!preview&&p.sleepStyle!=S::Dashboard){
+    // Rotate safe static artwork only, never select religious content or photos without opt-in.
+    constexpr S choices[]={S::Clock,S::Flip,S::Analog,S::Ink,S::Moon,S::Typography,S::Calendar,S::Pixel};
+    p.sleepStyle=choices[static_cast<unsigned long>(utcNow())%(sizeof(choices)/sizeof(choices[0]))];
+  }
+  if(p.sleepStyle==S::Daily){drawDaily(renderer,p,false,preview);return;}
+  if(p.sleepStyle==S::Dashboard){
+    if(p.contentPack!=personal::Pack::Bible){p.mask&=~(calmDashboard::Verse|calmDashboard::Plan);if(!p.mask)p.mask=calmDashboard::Clock;}
+    renderDashboard(renderer,p,preview);return;
+  }
+  renderer.clearScreen();StudioFrame f(renderer);if(f.w<90||f.h<120){f.center(f.y,loc("พักหน้าจอ","Sleeping"));f.finish(p.dark);return;}
+  const auto now=utcNow();tm t{};const bool valid=now>=MIN_DATE&&localtime_r(&now,&t);
+  char clock[24]="--:--",date[80]="";
+  if(valid){strftime(clock,sizeof(clock),"%H:%M",&t);if(p.dualEra)snprintf(date,sizeof(date),"%02d/%02d/%d | %d BE",t.tm_mday,t.tm_mon+1,t.tm_year+1900,t.tm_year+2443);else snprintf(date,sizeof(date),"%02d/%02d/%d",t.tm_mday,t.tm_mon+1,t.tm_year+1900+(p.buddhist?543:0));}
+  else snprintf(date,sizeof(date),"%s",tr(STR_POCKET_SET_CLOCK));
+  const int cx=f.x+f.w/2,cy=f.y+f.h/2,top=f.y+f.line+12,low=f.y+f.h-3*f.line-12;
+  const int hero=std::max(30,std::min(f.h/4,150));
+  bool dark=p.dark||p.sleepStyle==S::Moon;
+  switch(p.sleepStyle){
+    case S::Clock:f.clock(clock,cy-hero/2,hero);f.rule(cy+hero/2+12,3);break;
+    case S::Flip:{
+      const int bw=(f.w-30)/2,bh=std::min(hero+20,f.h/3);
+      for(int i=0;i<2;++i){const int xx=f.x+10+i*(bw+10),yy=cy-bh/2;renderer.drawRoundedRect(xx,yy,bw,bh,2,6,true);char s[3]={clock[i?3:0],clock[i?4:1],0};renderLargeClock(renderer,s,xx+3,yy+6,bw-6,bh-12);renderer.drawLine(xx+3,cy,xx+bw-3,cy,true);}
+      break;
+    }
+    case S::Analog:{
+      const int radius=std::min(f.w/2-12,f.h/3-12);if(radius<20)break;
+      const double pi=3.141592653589793;
+      for(int i=0;i<60;++i){const double a=i*pi/30;const int inner=radius-(i%5==0?9:3);renderer.drawLine(cx+int(sin(a)*inner),cy-int(cos(a)*inner),cx+int(sin(a)*radius),cy-int(cos(a)*radius),i%5==0?2:1,true);}
+      if(valid){const double hour=(t.tm_hour%12+t.tm_min/60.0)*pi/6,minute=t.tm_min*pi/30;renderer.drawLine(cx,cy,cx+int(sin(hour)*radius*.55),cy-int(cos(hour)*radius*.55),3,true);renderer.drawLine(cx,cy,cx+int(sin(minute)*radius*.8),cy-int(cos(minute)*radius*.8),2,true);}
+      else f.center(cy,clock);
+      renderer.fillRect(cx-2,cy-2,5,5,true);break;
+    }
+    case S::Ink:{
+      f.clock(clock,top,hero/2);
+      const int y0=cy+hero/2,peak=cy-hero/2;
+      renderer.drawLine(f.x+10,y0,cx-10,peak,2,true);renderer.drawLine(cx-10,peak,f.x+f.w-10,y0,2,true);
+      renderer.drawLine(cx-10,peak,cx-24,peak+24,true);renderer.drawLine(cx-10,peak,cx+7,peak+24,true);
+      for(int i=0;i<4;++i)renderer.drawLine(f.x+15+i*7,y0+9+i*9,f.x+f.w-15-i*7,y0+9+i*9,true);
+      break;
+    }
+    case S::Moon:{
+      const int n=std::min(100,f.w/3);for(int yy=-n/2;yy<=n/2;++yy){const int span=static_cast<int>(sqrt(std::max(0.0,double(n*n/4-yy*yy))));renderer.drawLine(cx-span,cy-hero/2+yy,cx+span,cy-hero/2+yy,true);const int off=yy+12;if(std::abs(off)<n/2){const int cut=static_cast<int>(sqrt(std::max(0.0,double(n*n/4-off*off))));renderer.drawLine(std::max(cx-span,cx+18-cut),cy-hero/2+yy,std::min(cx+span,cx+18+cut),cy-hero/2+yy,false);}}
+      f.center(cy+hero/2,loc("ราตรีสวัสดิ์","Good night"),UI_12_FONT_ID);break;
+    }
+    case S::Weather:renderForecast(renderer,top,low);break;
+    case S::Typography:f.center(cy-2*f.body-12,loc("อ่าน","READ."),UI_12_FONT_ID);f.center(cy-f.body/2,loc("พัก","REST."),UI_12_FONT_ID);f.center(cy+f.body+12,loc("เริ่มใหม่","REPEAT."),UI_12_FONT_ID);break;
+    case S::Cover:{
+      const auto& books=RECENT_BOOKS.getBooks();bool drawn=false;
+      if(!books.empty()){const auto& book=books.front();for(int size:{400,226,120})if(!book.coverBmpPath.empty()&&studioBitmap(renderer,UITheme::getCoverThumbPath(book.coverBmpPath,size),f.x+8,top,f.w-16,low-top-f.body-8)){drawn=true;break;}
+      f.center(low-f.body,book.title.c_str(),UI_12_FONT_ID);}
+      if(!drawn)f.center(cy,loc("ยังไม่มีปกหนังสือ","No book cover cached"));break;
+    }
+    case S::Calendar:{
+      if(valid){char day[4];snprintf(day,sizeof(day),"%02d",t.tm_mday);f.clock(day,cy-hero,hero*2);f.center(cy+hero+4,date,UI_12_FONT_ID);}else f.center(cy,date,UI_12_FONT_ID);break;
+    }
+    case S::Pixel:{
+      constexpr const char* art[]={"011000110","011111110","111111111","110111011","111111111","011101110","001111100","011111110"};
+      const int sz=std::max(3,std::min(f.w/12,f.h/18));
+      f.clock(clock,top,hero/2);
+      for(int i=0;i<8;++i)for(int j=0;j<9;++j)if(art[i][j]=='1')renderer.fillRect(cx-9*sz/2+j*sz,cy-4*sz+i*sz,sz,sz,true);
+      f.center(cy+5*sz,loc("เพื่อนนักอ่าน","Reading buddy"),UI_12_FONT_ID);break;
+    }
+    case S::Photo:if(!studioBitmap(renderer,"/sleep/personal.bmp",f.x,top,f.w,low-top)){f.center(cy-f.line,loc("เพิ่มภาพ BMP ที่ SD Card","Add a BMP photo to SD Card"));f.center(cy+4,"/sleep/personal.bmp");}break;
+    default:break;
+  }
+  if(p.has(calmDashboard::Date)&&p.sleepStyle!=S::Calendar)f.center(f.y+f.h-3*f.line-5,date);
+  if(p.has(calmDashboard::Weather)&&p.sleepStyle!=S::Weather)f.center(f.y+f.h-2*f.line-4,weatherLine().c_str());
+  if(preview)f.center(f.y+f.h-f.line-2,loc("OK ใช้รูปแบบนี้ | Back ยกเลิก","OK apply | Back cancel"));
+  else if(p.has(calmDashboard::Battery)){uint16_t battery=0;char buf[20];if(powerManager.readBatteryPercentage(battery)){snprintf(buf,sizeof(buf),"%u%%",static_cast<unsigned>(battery));f.center(f.y+f.h-f.line-2,buf);}}
+  f.finish(dark);
+}
+} // namespace
+const char* sleepStyleName(personal::SleepStyle style){
+  const char* names[]={"Dashboard","Minimal Clock","Flip Clock","Analog Clock","Japanese Ink","Moonlight","Weather","Typography","Book Cover","Daily Calendar","Pixel Art","Personal Photo","Daily Content"};
+  const unsigned n=static_cast<unsigned>(style);return personal::validSleep(n)?names[n]:names[0];
+}
+const char* verseStyleName(personal::VerseStyle style){
+  const char* names[]={"Daily Devotion","Holy Night","Vintage Scripture","Bilingual","Botanical","Modern Faith"};
+  const unsigned n=static_cast<unsigned>(style);return personal::validVerse(n)?names[n]:names[0];
+}
+void render(GfxRenderer& renderer){renderStudio(renderer,loadPreferences(),false);}
+void renderDailyVerseSleep(GfxRenderer& renderer){drawDaily(renderer,loadPreferences(),true,false);}
+void renderPreview(GfxRenderer& renderer,const calmDashboard::Preferences& p){renderStudio(renderer,p,true);}
+void renderScripturePreview(GfxRenderer& renderer,const calmDashboard::Preferences& p){drawDaily(renderer,p,true,true);}
 } // namespace smartSleep

@@ -21,4 +21,7 @@ void renderForecast(GfxRenderer& renderer,int top,int bottom);
 void render(GfxRenderer& renderer);
 void renderDailyVerseSleep(GfxRenderer& renderer);
 void renderPreview(GfxRenderer& renderer,const calmDashboard::Preferences& prefs);
+void renderScripturePreview(GfxRenderer& renderer,const calmDashboard::Preferences& prefs);
+const char* sleepStyleName(personal::SleepStyle style);
+const char* verseStyleName(personal::VerseStyle style);
 }

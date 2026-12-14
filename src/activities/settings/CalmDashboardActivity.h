@@ -6,6 +6,10 @@ class CalmDashboardActivity final:public Activity{
   int selected_=0,preset_=0;
   bool preview_=false,failed_=false,packPicker_=false,packPreview_=false;
   int pack_=0;
+  bool studio_=false,studioPreview_=false;
+  int studioIndex_=0;
+  void applyStudio();
+  void renderStudioPicker();
   void applyPack();
   void renderPackPreview();
   void change();
