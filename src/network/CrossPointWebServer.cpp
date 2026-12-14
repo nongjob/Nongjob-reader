@@ -733,6 +733,13 @@ void CrossPointWebServer::handleStatus() const {
   doc["mode"] = apMode ? "AP" : "STA";
   doc["rssi"] = apMode ? 0 : WiFi.RSSI();
   doc["freeHeap"] = ESP.getFreeHeap();
+  // Runtime telemetry, distinct from the static RAM reported by the compiler.
+  // Read-only snapshot while the on-demand web server is already active.
+  doc["minFreeHeap"] = ESP.getMinFreeHeap();
+  doc["largestFreeBlock"] = ESP.getMaxAllocHeap();
+  doc["heapSize"] = ESP.getHeapSize();
+  doc["sketchSize"] = ESP.getSketchSize();
+  doc["freeSketchSpace"] = ESP.getFreeSketchSpace();
   doc["uptime"] = millis() / 1000;
   // Tells the EPUB optimizer to keep the book's TTF/OTF fonts (BookFontSystem).
   doc["embeddedFonts"] = CROSSPOINT_VECTOR_FONTS != 0;
