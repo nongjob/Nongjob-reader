@@ -31,7 +31,7 @@
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "images/Logo120.h"
+#include "images/NongjobMark.h"
 #include "images/MoonIcon.h"
 
 namespace {
@@ -795,6 +795,10 @@ void SleepActivity::onEnter() {
   if (gpio.isUsbConnected()) display.refreshVcom();
 
   switch (SETTINGS.sleepScreen) {
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::DAILY_SCRIPTURE):
+      smartSleep::renderDailyVerseSleep(renderer);
+      renderer.displayBuffer(kSleepClean);
+      return;
     case (CrossPointSettings::SLEEP_SCREEN_MODE::SMART_DASHBOARD):
       smartSleep::render(renderer);
       renderer.displayBuffer(kSleepClean);
@@ -894,8 +898,8 @@ void SleepActivity::renderDefaultSleepScreen() const {
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
-  renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
-  renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSPOINT), true, EpdFontFamily::BOLD);
+  nongjobMark::draw(renderer,(pageWidth-120)/2,(pageHeight-120)/2);
+  renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, "Nongjob Reader", true, EpdFontFamily::BOLD);
   renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_SLEEPING));
 
   // Make sleep screen dark unless light is selected in settings

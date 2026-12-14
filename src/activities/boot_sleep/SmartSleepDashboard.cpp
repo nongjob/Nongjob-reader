@@ -154,7 +154,7 @@ calmDashboard::Preferences loadPreferences(){
     calmDashboard::Preferences q;
     q.mask=d["mask"].as<uint16_t>();q.dark=d["dark"]|false;
     q.buddhist=d["buddhist"]|false;q.home=d["home"]|true;
-    const unsigned theme=d["menuTheme"]|2u;q.menuTheme=static_cast<calmDashboard::MenuTheme>(theme<=2?theme:2);
+    const unsigned theme=d["menuTheme"]|0u;q.menuTheme=static_cast<calmDashboard::MenuTheme>(theme<=3?theme:0);
     if(q.valid())p=q;
   }
   return p;
@@ -505,5 +505,9 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
 }
 } // namespace
 void render(GfxRenderer& renderer){renderDashboard(renderer,loadPreferences(),false);}
+void renderDailyVerseSleep(GfxRenderer& renderer){
+  auto p=loadPreferences();p.mask=calmDashboard::Clock|calmDashboard::Date|calmDashboard::Battery|calmDashboard::Verse;
+  renderDashboard(renderer,p,false);
+}
 void renderPreview(GfxRenderer& renderer,const calmDashboard::Preferences& p){renderDashboard(renderer,p,true);}
 } // namespace smartSleep

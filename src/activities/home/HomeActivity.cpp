@@ -322,8 +322,10 @@ void HomeActivity::onEnter() {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
 
-  if(modernEnabled(renderer,!!coverGridUi,homeWidgets_.theme))
+  if(modernEnabled(renderer,!!coverGridUi,homeWidgets_.theme)){
     homeWidgets_=smartSleep::loadHomeSnapshot();
+    resolveGridCoverPaths();
+  }
   const auto base = static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem(), !coverGridUi);
 
@@ -620,7 +622,37 @@ void HomeActivity::render(RenderLock&&) {
       const auto status=homeWidgets_.weather+"  |  "+homeWidgets_.reading;
       UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,small},UI_10_FONT_ID,status.c_str(),1);y+=small+8;
     }
-    const bool cards=homeWidgets_.theme==calmDashboard::MenuTheme::Cards;
+    const bool focus=homeWidgets_.theme==calmDashboard::MenuTheme::CoverFocus;
+    const bool cards=homeWidgets_.theme==calmDashboard::MenuTheme::Cards||focus;
+    const int coverH=std::min(focus?180:112,std::max(0,bottom-y-2*std::max(54,lh+small+10)));
+    if(!recentBooks.empty()&&coverH>=64){
+      if(!recentsLoaded){
+        bool loading=false;Rect popup{};
+        loadGridCover(recentBooks.front(),120,loading,popup);
+        recentsLoaded=true;
+        if(loading){requestUpdate();return;}
+      }
+      const auto& book=recentBooks.front();
+      const int cw=std::min(width/3,coverH*2/3);
+      bool drawn=false;
+      if(!book.coverBmpPath.empty()){
+        HalFile f;const auto path=UITheme::getCoverThumbPath(book.coverBmpPath,120);
+        if(Storage.openFileForRead("HOME",path,f)){
+          Bitmap bm(f);if(bm.parseHeaders()==BmpReaderError::Ok)drawn=renderer.drawBitmap(bm,x+8,y+4,cw,coverH-8);
+        }
+      }
+      if(cards)renderer.drawRoundedRect(x,y,width,coverH,1,6,true);
+      const int tx=drawn?x+cw+18:x+12,tw=x+width-12-tx;
+      int yy=y+8;
+      for(const auto& l:renderer.wrappedText(UI_12_FONT_ID,book.title.c_str(),tw,std::max(1,std::min(3,(coverH-small-20)/lh)))){
+        renderer.drawText(UI_12_FONT_ID,tx,yy,l.c_str());yy+=lh;
+      }
+      if(continueReadingProgress>=0&&yy+small<y+coverH-4){
+        const auto progress=std::to_string(continueReadingProgress)+"%";
+        renderer.drawText(UI_10_FONT_ID,tx,yy,progress.c_str());
+      }
+      y+=coverH+8;
+    }
     struct Row{std::string label,subtitle;UIIcon icon;int special=0;};
     std::vector<Row> rows;rows.reserve(getMenuItemCount());
     for(size_t n=0;n<recentBooks.size();++n){
@@ -640,7 +672,7 @@ void HomeActivity::render(RenderLock&&) {
     rows.push_back({tr(STR_POCKET_STATS),{},Blocks,4});
     rows.push_back({tr(STR_DICT_TRANSLATE),{},Book,5});
     rows.push_back({tr(STR_CAT_READER),{},Settings});
-    const int minRow=std::max(cards?84:54,lh+small+10);
+    const int minRow=std::max(focus?66:cards?84:54,lh+small+10);
     const auto page=modern_home::ListPage::make(static_cast<int>(rows.size()),selectorIndex,bottom-y,minRow);
     for(int n=0;n<page.count;++n){
       const int idx=page.first+n,yy=y+n*page.rowHeight;

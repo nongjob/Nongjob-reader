@@ -1160,6 +1160,20 @@ void EpubReaderActivity::loop() {
   }
 
   const bool sectionLoaded = section != nullptr;
+  if(SETTINGS.manualPageStep==3){
+    if(!sectionLoaded||turnGuardActive)return;
+    pendingManualTurn=0;
+    const bool succeeded=skipPages(prevTriggered?-1:1);
+    notePageTurn(!prevTriggered,succeeded);
+    if(succeeded&&(touch.prev||touch.next))haptic_feedback::touchAction();
+    requestUpdate();return;
+  }
+  if(SETTINGS.manualPageStep==1||SETTINGS.manualPageStep==2){
+    pendingManualTurn=queueManualStep(pendingManualTurn,!prevTriggered,SETTINGS.manualPageStep);
+    pendingManualTurnTouch=touch.prev||touch.next;
+    if(!sectionLoaded)requestUpdate();
+    return;
+  }
   // While a chapter loads, presses can adjust turns carried over from the previous chapter.
   if (sectionLoaded ? turnGuardActive : pendingManualTurn != 0) {
     pendingManualTurn = queueTurn(pendingManualTurn, !prevTriggered);

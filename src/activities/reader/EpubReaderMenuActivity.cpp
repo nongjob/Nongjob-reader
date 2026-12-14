@@ -93,6 +93,7 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   items.push_back({MenuAction::ROTATE_SCREEN, StrId::STR_ORIENTATION});
   items.push_back({MenuAction::AUTO_PAGE_TURN, StrId::STR_AUTO_TURN_PAGES_PER_MIN});
   items.push_back({MenuAction::GO_TO_PERCENT, StrId::STR_GO_TO_PERCENT});
+  items.push_back({MenuAction::MANUAL_PAGE_STEP, StrId::STR_MANUAL_PAGE_STEP});
   items.push_back({MenuAction::SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON});
   items.push_back({MenuAction::DISPLAY_QR, StrId::STR_DISPLAY_QR});
   items.push_back({MenuAction::GO_HOME, StrId::STR_GO_HOME_BUTTON});
@@ -162,6 +163,13 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
     return;
   }
 
+  if(selectedAction==MenuAction::MANUAL_PAGE_STEP){
+    optionPopup.show(I18N.get(StrId::STR_MANUAL_PAGE_STEP),manualStepLabels.data(),4,
+                     std::min<int>(SETTINGS.manualPageStep,3),[this](int idx){
+      SETTINGS.manualPageStep=static_cast<uint8_t>(idx);SETTINGS.saveToFile();requestUpdate();
+    });
+    requestUpdate();return;
+  }
   if (selectedAction == MenuAction::NIGHT_MODE) {
     SETTINGS.screenInverted = SETTINGS.screenInverted == 0 ? 1 : 0;
     SETTINGS.saveToFile();
@@ -235,6 +243,8 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
       menuRowItems[i].value = I18N.get(orientationLabels[pendingOrientation]);
     } else if (action == MenuAction::AUTO_PAGE_TURN) {
       menuRowItems[i].value = pageTurnLabels[selectedPageTurnOption];
+    } else if(action==MenuAction::MANUAL_PAGE_STEP){
+      menuRowItems[i].value=manualStepLabels[std::min<int>(SETTINGS.manualPageStep,3)];
     } else if (action == MenuAction::NIGHT_MODE) {
       GUI.setCheckboxRow(menuRowItems[i], SETTINGS.screenInverted);
     } else if (action == MenuAction::BLUETOOTH) {

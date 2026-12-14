@@ -40,5 +40,14 @@ TEST(OwnerUI, CoverAndIndependentTheme){
   calmDashboard::Preferences p;p.mask=calmDashboard::presets[1];
   EXPECT_TRUE(p.has(calmDashboard::Cover));EXPECT_TRUE(p.has(calmDashboard::Verse));
   p.menuTheme=calmDashboard::MenuTheme::Minimal;EXPECT_TRUE(p.valid());
-  p.menuTheme=static_cast<calmDashboard::MenuTheme>(3);EXPECT_FALSE(p.valid());
+  p.menuTheme=calmDashboard::MenuTheme::CoverFocus;EXPECT_TRUE(p.valid());
+  p.menuTheme=static_cast<calmDashboard::MenuTheme>(4);EXPECT_FALSE(p.valid());
+}
+
+#include "../../src/activities/reader/QueuedTurns.h"
+TEST(OwnerUI, ManualPageStepBounded){
+  EXPECT_EQ(manualStepPages(0),1);EXPECT_EQ(manualStepPages(1),5);EXPECT_EQ(manualStepPages(2),10);
+  EXPECT_EQ(queueManualStep(0,true,2),10);EXPECT_EQ(queueManualStep(10,true,2),20);
+  EXPECT_EQ(queueManualStep(20,true,2),20);EXPECT_EQ(queueManualStep(10,false,1),5);
+  EXPECT_EQ(queueManualStep(0,false,2),-10);EXPECT_EQ(queueManualStep(4,true,0),4);
 }

@@ -42,11 +42,11 @@ inline void icon(GfxRenderer& r,Icon type,int x,int y){
   }
 }
 inline int rowHeight(GfxRenderer& r,calmDashboard::MenuTheme theme){
-  return std::max(theme==calmDashboard::MenuTheme::Cards?82:54,r.getLineHeight(UI_12_FONT_ID)+20);
+  return std::max(theme==calmDashboard::MenuTheme::Cards?82:theme==calmDashboard::MenuTheme::CoverFocus?66:54,r.getLineHeight(UI_12_FONT_ID)+20);
 }
 inline void row(GfxRenderer& r,int x,int y,int w,int h,calmDashboard::MenuTheme theme,bool active,const char* label,Icon glyph){
   if(w<90||h<36)return;
-  if(theme==calmDashboard::MenuTheme::Cards)r.drawRoundedRect(x,y+2,w,h-5,active?2:1,6,true);
+  if(theme==calmDashboard::MenuTheme::Cards||theme==calmDashboard::MenuTheme::CoverFocus)r.drawRoundedRect(x,y+2,w,h-5,active?2:1,6,true);
   else r.drawLine(x,y,x+w-1,y,true);
   if(active)r.fillRect(x+4,y+8,3,h-16,true);
   icon(r,glyph,x+12,y+(h-32)/2);

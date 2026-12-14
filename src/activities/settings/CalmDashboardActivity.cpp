@@ -26,7 +26,7 @@ void CalmDashboardActivity::change(){
   else if(selected_==10)candidate.buddhist=!candidate.buddhist;
   else if(selected_==11)candidate.home=!candidate.home;
   else if(selected_==13)candidate.toggle(calmDashboard::Cover);
-  else if(selected_==14)candidate.menuTheme=static_cast<calmDashboard::MenuTheme>((static_cast<unsigned>(candidate.menuTheme)+1)%3);
+  else if(selected_==14)candidate.menuTheme=static_cast<calmDashboard::MenuTheme>((static_cast<unsigned>(candidate.menuTheme)+1)%4);
   failed_=!smartSleep::savePreferences(candidate);
   if(!failed_)prefs_=candidate;
   requestUpdate();
@@ -58,7 +58,7 @@ void CalmDashboardActivity::render(RenderLock&&){
     else if(i<=8){text+=": ";text+=yes(prefs_.has(1u<<(i-1)));}
     else if(i<=11){text+=": ";text+=i==9?yes(prefs_.dark):i==10?(prefs_.buddhist?"BE":"CE"):yes(prefs_.home);}
     else if(i==13){text+=": ";text+=yes(prefs_.has(calmDashboard::Cover));}
-    else if(i==14){const char* names[]={tr(STR_CALM_SYSTEM),tr(STR_CALM_MINIMAL),tr(STR_CALM_CARDS)};text+=": ";text+=names[static_cast<unsigned>(prefs_.menuTheme)];}
+    else if(i==14){const char* names[]={tr(STR_CALM_SYSTEM),tr(STR_CALM_MINIMAL),tr(STR_CALM_CARDS),tr(STR_CALM_COVER_FOCUS)};text+=": ";text+=names[static_cast<unsigned>(prefs_.menuTheme)];}
     const int y=top+(i-first)*rh;const bool active=i==selected_;
     if(active)renderer.fillRect(area.x+6,y,area.width-12,rh-3,true);
     UITheme::drawCenteredWrappedText(renderer,Rect{area.x+10,y,area.width-20,rh-3},UI_10_FONT_ID,text.c_str(),1,!active);

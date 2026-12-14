@@ -26,3 +26,6 @@ toggle. Results are previews, not direct navigation into EPUB. New conversions
 also generate /bible/verses.txt; if absent, search uses the existing /bible.txt
 without changing it. No index or entire Bible is loaded into RAM. The native
 verse favorites/notes and direct jump are still pending.
+
+## Install a full Bible without conversion
+Daily Verse works with built-in samples or /bible.txt; neither installs the complete testaments. Copy a complete licensed EPUB to /bible/full.epub on SD. If /bible/old.epub or /bible/new.epub is missing, its menu opens this full EPUB instead; choose the desired book/chapter from its TOC. Both fallback entries share the same reading position. Separate old/new EPUBs still take precedence. A Thai KJV EPUB is available directly from https://ebible.org/find/details.php?id=thaKJV (CC BY-NC-ND 4.0, Philip Pope, 2003; keep source and copyright intact). Thai Freedom Bible https://ebible.org/details.php?id=thafb is public domain but explicitly a draft translation. The firmware bundles neither. For independent testaments and plans, use the existing licensed TSV generator. Never overwrite a user's existing Bible files automatically.

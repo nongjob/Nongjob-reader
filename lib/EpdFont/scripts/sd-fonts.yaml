@@ -784,7 +784,7 @@ families:
     description: "Thai looped sans-serif for comfortable book reading (Thai, Latin)"
     scripts: [thai, latin]
     intervals: (0x0E00-0x0E7F),latin-ext,punctuation
-    sizes: [8, 10, 12, 14, 16, 18]
+    sizes: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28]
     styles:
       regular:    {url: "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Regular.ttf"}
       bold:       {url: "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Bold.ttf"}
@@ -795,7 +795,7 @@ families:
     description: "Clean loopless Thai sans-serif for UI and reading (Thai, Latin)"
     scripts: [thai, latin]
     intervals: (0x0E00-0x0E7F),latin-ext,punctuation
-    sizes: [8, 10, 12, 14, 16, 18]
+    sizes: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28]
     styles:
       regular: {url: "https://raw.githubusercontent.com/notofonts/notofonts.github.io/main/fonts/NotoSansThai/hinted/ttf/NotoSansThai-Regular.ttf"}
       bold:    {url: "https://raw.githubusercontent.com/notofonts/notofonts.github.io/main/fonts/NotoSansThai/hinted/ttf/NotoSansThai-Bold.ttf"}

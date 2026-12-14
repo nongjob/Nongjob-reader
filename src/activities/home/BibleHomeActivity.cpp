@@ -51,6 +51,11 @@ void BibleHomeActivity::loop() {
     startActivityForResult(std::make_unique<BibleSearchActivity>(renderer,mappedInput,selected == kCount-2),nullptr);
     return;
   }
+  if(selected==1||selected==2){
+    if(!Storage.exists(kPaths[selected])&&Storage.exists("/bible/full.epub")){
+      activityManager.goToReader("/bible/full.epub");return;
+    }
+  }
   if (!Storage.exists(kPaths[selected])) {
     missing = true;
     requestUpdate();
@@ -83,7 +88,7 @@ void BibleHomeActivity::render(RenderLock&&) {
                      [&labels,first](int i) { return std::string(labels[first+i]); },
                      [](int) { return UIIcon::Book; });
   if (missing) {
-    const auto lines = renderer.wrappedText(UI_10_FONT_ID, tr(STR_BIBLE_MISSING), content.width - 16, 2);
+    const auto lines = renderer.wrappedText(UI_10_FONT_ID, (selected==1||selected==2)?tr(STR_BIBLE_INSTALL_FULL):tr(STR_BIBLE_MISSING), content.width - 16, 2);
     int y = bottom - 2 * renderer.getLineHeight(UI_10_FONT_ID);
     for (const auto& line : lines) {
       renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str());

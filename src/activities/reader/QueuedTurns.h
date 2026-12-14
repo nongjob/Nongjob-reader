@@ -11,6 +11,14 @@ constexpr int8_t queueTurn(const int8_t pending, const bool forward) {
   return static_cast<int8_t>(std::clamp(pending + (forward ? 1 : -1), -kMaxQueuedTurns, +kMaxQueuedTurns));
 }
 
+// Manual jump requests use a separate bounded queue; normal rapid single turns keep their original cap.
+constexpr int manualStepPages(uint8_t mode){return mode==1?5:mode==2?10:1;}
+constexpr int8_t queueManualStep(int8_t pending,bool forward,uint8_t mode){
+  if(mode==0)return queueTurn(pending,forward);
+  const int step=manualStepPages(mode);
+  return static_cast<int8_t>(std::clamp(int(pending)+(forward?step:-step),-20,20));
+}
+
 // Queued forward turns: those to apply now, and those to hold until the page has been drawn.
 struct QueuedForwardTurns {
   int now;
