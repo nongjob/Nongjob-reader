@@ -170,8 +170,11 @@ void HomeActivity::renderCarousel(){
   const int count=carouselCount(),sel=carouselState_.row(count);
   const auto p=carouselState_.page;
   const bool quick=carouselState_.quick;
-  const bool cards=homeWidgets_.theme==calmDashboard::MenuTheme::Cards||(!quick&&p==Games);
-  const bool coverFocus=homeWidgets_.theme==calmDashboard::MenuTheme::CoverFocus;
+  using Style=calmDashboard::CarouselStyle;
+  const bool soft=carouselStyle_==Style::Soft,pixel=carouselStyle_==Style::Pixel,inkStyle=carouselStyle_==Style::Ink;
+  const bool editorial=carouselStyle_==Style::Editorial;
+  const bool cards=soft||pixel||(!quick&&p==Games);
+  const bool coverFocus=editorial||homeWidgets_.theme==calmDashboard::MenuTheme::CoverFocus;
   GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},quick?local("ตั้งค่าด่วน","Quick settings"):title(p),nullptr,false);
   auto centered=[&](const char* s,int font=UI_10_FONT_ID){
     const int h=renderer.getLineHeight(font);
@@ -179,6 +182,9 @@ void HomeActivity::renderCarousel(){
     y+=h+5;
   };
   const int minRow=std::max(38,lh+10);
+  if(editorial&&!quick&&bottom-y>count*minRow+lh+18){
+    renderer.drawLine(x,y,x+width,y,2,true);y+=9;
+  }
   if(!quick&&p==Books&&!recentBooks.empty()){
     const int coverH=std::min(coverFocus?300:240,std::max(0,bottom-y-count*minRow-2*(small+6)-lh-15));
     if(coverH>=70){
@@ -196,7 +202,7 @@ void HomeActivity::renderCarousel(){
       }
       if(!drawn){renderer.drawRect(cx,y,cw,coverH);companionMenu::icon(renderer,Icon::Book,cx+(cw-32)/2,y+(coverH-32)/2);}
       y+=coverH+5;centered(b.title.c_str(),UI_12_FONT_ID);
-      if(continueReadingProgress>=0){const int progress=std::clamp(continueReadingProgress,0,100);const auto label=std::to_string(progress)+"%";centered(label.c_str());renderer.drawRect(x+20,y,width-40,5);const int n=(width-42)*progress/100;if(n>0)renderer.fillRect(x+21,y+1,n,3,true);y+=10;}
+      if(continueReadingProgress>=0){const int progress=std::clamp(continueReadingProgress,0,100);const auto label=std::to_string(progress)+"%";centered(label.c_str());renderer.drawRect(x+20,y,width-40,5);const int n=(width-42)*progress/100;if(n>0){if(pixel){const int seg=std::max(3,(width-42)/12);for(int dx=0;dx<n;dx+=seg)renderer.fillRect(x+21+dx,y+1,std::max(1,std::min(seg-2,n-dx)),3,true);}else renderer.fillRect(x+21,y+1,n,3,true);}y+=10;}
     }
   }else if(!quick&&p==Bible){
     if(!verseReady_){carouselVerse_.loadDaily();verseReady_=true;}
@@ -253,9 +259,9 @@ void HomeActivity::renderCarousel(){
   }
   for(int i=first;i<count&&i<first+visible&&y+rh<=bottom;++i,y+=rh){
     const bool active=i==sel;
-    if(cards)renderer.drawRoundedRect(x,y+1,width,rh-3,active?2:1,5,true);
-    else if(active)renderer.fillRect(x,y+1,width,rh-3,true);
-    const bool ink=cards||!active;
+    if(cards){if(pixel)renderer.drawRect(x,y+1,width,rh-3);else renderer.drawRoundedRect(x,y+1,width,rh-3,active?2:1,soft?8:4,true);}
+    else if(active&&!inkStyle)renderer.fillRect(x,y+1,width,rh-3,true);
+    const bool ink=cards||inkStyle||!active;
     const bool gameIcon=!quick&&p==Games&&rh>=40&&width>=150;
     if(gameIcon)companionMenu::icon(renderer,i==0?Icon::Grid:i==1?Icon::Cards:Icon::Game,x+13,y+(rh-32)/2);
     const int tx=x+(gameIcon?55:10+(cards?4:0));
@@ -263,17 +269,17 @@ void HomeActivity::renderCarousel(){
     if(quick&&i==0)text+=SETTINGS.screenInverted?"  ON":"  OFF";
     const auto label=renderer.truncatedText(UI_12_FONT_ID,text.c_str(),x+width-20-tx);
     renderer.drawText(UI_12_FONT_ID,tx,y+(rh-lh)/2,label.c_str(),ink,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
-    if(cards&&active)renderer.fillRect(x+3,y+7,3,rh-14,true);
+    if((cards||inkStyle)&&active)renderer.fillRect(x+3,y+7,pixel?5:3,rh-14,true);
     if(active){const int ax=x+width-12,ay=y+rh/2;renderer.drawLine(ax-4,ay-5,ax+1,ay,ink);renderer.drawLine(ax+1,ay,ax-4,ay+5,ink);}
-    if(!cards&&!active)renderer.drawLine(x,y+rh-1,x+width,y+rh-1,true);
+    if(!cards&&(!active||inkStyle))renderer.drawLine(x,y+rh-1,x+width,y+rh-1,true);
   }
   renderer.drawLine(x,footer-5,x+width,footer-5,true);
   const char* tabs[]={"BOOK","BIBLE","DATE","SKY","PLAY","MORE"};
   for(int i=0;i<Count;++i){
     const int tabW=width/Count,xx=x+i*tabW;
-    if(i==p)renderer.fillRect(xx+1,footer-1,tabW-2,small+2,true);
+    if(i==p){if(inkStyle||editorial)renderer.fillRect(xx+3,footer+small,tabW-6,2,true);else renderer.fillRect(xx+1,footer-1,tabW-2,small+2,true);}
     const auto label=renderer.truncatedText(UI_10_FONT_ID,tabs[i],tabW-4);
-    UITheme::drawCenteredWrappedText(renderer,Rect{xx+1,footer-1,tabW-2,small+2},UI_10_FONT_ID,label.c_str(),1,i!=p);
+    UITheme::drawCenteredWrappedText(renderer,Rect{xx+1,footer-1,tabW-2,small+2},UI_10_FONT_ID,label.c_str(),1,i!=p||inkStyle||editorial);
   }
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);

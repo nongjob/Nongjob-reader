@@ -7,6 +7,7 @@ namespace calmDashboard {
 enum Widget : uint16_t { Clock=1, Date=2, Battery=4, Weather=8, Verse=16, Reading=32, Calendar=64, Plan=128, Cover=256 };
 constexpr uint16_t ALL=511;
 enum class MenuTheme:uint8_t { System, Minimal, Cards, CoverFocus };
+enum class CarouselStyle:uint8_t { Soft, Classic, Pixel, Editorial, Ink, Night };
 constexpr uint16_t presets[]={Clock|Date|Battery|Weather,
   Clock|Date|Battery|Cover|Verse|Weather,Clock|Date|Battery|Verse|Plan|Reading,ALL};
 // ESP32 int32_t can be long while host int32_t is int. Keep a single
@@ -22,8 +23,9 @@ struct Preferences {
   bool dark=false, buddhist=false, home=true;
   MenuTheme menuTheme=MenuTheme::System;
   bool carousel=true;
+  CarouselStyle carouselStyle=CarouselStyle::Soft;
   bool has(uint16_t flag)const{return (mask&flag)!=0;}
-  bool valid()const{return mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=3;}
+  bool valid()const{return mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=3&&static_cast<unsigned>(carouselStyle)<=5;}
   void toggle(uint16_t flag){const uint16_t next=mask^flag;if(next>0&&(next&~ALL)==0)mask=next;}
 };
 enum Group : uint8_t { Header, Forecast, Scripture, ReadingGoal, Month, BiblePlan, BookCover, Count };

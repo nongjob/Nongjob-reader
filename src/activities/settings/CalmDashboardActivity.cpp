@@ -8,15 +8,22 @@
 
 namespace {
 constexpr int count=17;
-constexpr int packCount=5;
-struct Pack { const char* name; const char* description; uint8_t system; calmDashboard::MenuTheme menu; int widget; bool dark; };
+using Style=calmDashboard::CarouselStyle;
+struct Pack { const char* name; const char* description; uint8_t system; calmDashboard::MenuTheme menu; int widget; bool dark; int style=-1; };
 constexpr Pack packs[]={
+  {"Soft","Rounded / gentle selection",CrossPointSettings::ROUNDEDRAFF,calmDashboard::MenuTheme::Cards,1,false,0},
+  {"Classic","Clean lists / solid selection",CrossPointSettings::CLASSIC,calmDashboard::MenuTheme::System,0,false,1},
+  {"Pixel","Square frames / segmented progress",CrossPointSettings::CLASSIC,calmDashboard::MenuTheme::Minimal,0,false,2},
+  {"Editorial","Large title / book-first",CrossPointSettings::LYRA,calmDashboard::MenuTheme::CoverFocus,1,false,3},
+  {"Ink","Minimal lines / quiet reading",CrossPointSettings::LYRA,calmDashboard::MenuTheme::Minimal,2,false,4},
+  {"Night","Dark screen / clean lists",CrossPointSettings::LYRA,calmDashboard::MenuTheme::Minimal,0,true,5},
   {"Original","Classic / simple clock",CrossPointSettings::CLASSIC,calmDashboard::MenuTheme::System,0,false},
   {"Paper","Airy lists / reading focus",CrossPointSettings::LYRA,calmDashboard::MenuTheme::Minimal,1,false},
   {"Studio","Rounded cards / dashboard",CrossPointSettings::ROUNDEDRAFF,calmDashboard::MenuTheme::Cards,3,false},
   {"Bookshelf","Cover-first / reading focus",CrossPointSettings::LYRA,calmDashboard::MenuTheme::CoverFocus,1,false},
   {"Midnight","Minimal / dark sleep screen",CrossPointSettings::LYRA,calmDashboard::MenuTheme::Minimal,0,true}
 };
+constexpr int packCount=sizeof(packs)/sizeof(packs[0]);
 const char* presetName(int p){
   const char* labels[]={tr(STR_CALM_PRESET_CALM),tr(STR_CALM_PRESET_READER),tr(STR_CALM_PRESET_BIBLE),tr(STR_CALM_PRESET_DASH)};
   return labels[p];
@@ -30,17 +37,20 @@ void CalmDashboardActivity::onEnter(){
 void CalmDashboardActivity::applyPack(){
   auto candidate=prefs_;const auto& p=packs[pack_];
   candidate.menuTheme=p.menu;candidate.mask=calmDashboard::presets[p.widget];candidate.dark=p.dark;candidate.home=true;
+  if(p.style>=0){candidate.carousel=true;candidate.carouselStyle=static_cast<Style>(p.style);}
   failed_=!smartSleep::savePreferences(candidate);
   if(!failed_){
     prefs_=candidate;preset_=p.widget;
-    SETTINGS.uiTheme=p.system;SETTINGS.saveToFile();UITheme::getInstance().reload();packPicker_=false;
+    SETTINGS.uiTheme=p.system;
+    if(p.style>=0&&SETTINGS.slideSwitchAction!=CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)SETTINGS.screenInverted=p.dark;
+    SETTINGS.saveToFile();UITheme::getInstance().reload();packPicker_=false;
   }
   requestUpdate();
 }
 void CalmDashboardActivity::change(){
   if(selected_==12){preview_=true;requestUpdate();return;}
   auto candidate=prefs_;
-  if(selected_==0){packPicker_=true;requestUpdate();return;}
+  if(selected_==0){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;requestUpdate();return;}
   if(selected_==16)candidate.carousel=!candidate.carousel;
   else if(selected_==15){preset_=(preset_+1)%4;candidate.mask=calmDashboard::presets[preset_];}
   else if(selected_<=8)candidate.toggle(uint16_t(1u<<(selected_-1)));
@@ -81,14 +91,16 @@ void CalmDashboardActivity::render(RenderLock&&){
   GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},tr(STR_CALM_SETTINGS),nullptr,false);
   if(packPicker_){
     const int width=area.width-20,x=area.x+10,body=renderer.getLineHeight(UI_12_FONT_ID);
-    const int row=std::max(1,(bottom-top)/packCount);
-    for(int i=0;i<packCount;++i){
-      const int y=top+i*row;const bool active=i==pack_;
+    const int row=std::max(1,body+lh+18),visible=std::max(1,(bottom-top)/row);
+    const int first=std::max(0,std::min(pack_-visible/2,packCount-visible));
+    for(int i=first;i<packCount&&i<first+visible;++i){
+      const int y=top+(i-first)*row;const bool active=i==pack_;
       if(active)renderer.drawRoundedRect(x,y,width,row-3,2,8,true);
       renderer.drawText(UI_12_FONT_ID,x+12,y+4,packs[i].name);
       if(row>=body+lh+12)renderer.drawText(UI_10_FONT_ID,x+12,y+body+7,packs[i].description);
     }
-    renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,failed_?tr(STR_POCKET_SAVE_ERROR):"Select to apply");
+    const auto pos=std::to_string(pack_+1)+"/"+std::to_string(packCount)+"  |  "+tr(STR_SELECT);
+    renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,failed_?tr(STR_POCKET_SAVE_ERROR):pos.c_str());
     const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();return;
   }

@@ -156,13 +156,14 @@ calmDashboard::Preferences loadPreferences(){
     q.mask=d["mask"].as<uint16_t>();q.dark=d["dark"]|false;
     q.buddhist=d["buddhist"]|false;q.home=d["home"]|true;q.carousel=d["carousel"]|true;
     const unsigned theme=d["menuTheme"]|0u;q.menuTheme=static_cast<calmDashboard::MenuTheme>(theme<=3?theme:0);
+    const unsigned style=d["carouselStyle"]|0u;q.carouselStyle=static_cast<calmDashboard::CarouselStyle>(style<=5?style:0);
     if(q.valid())p=q;
   }
   return p;
 }
 bool savePreferences(const calmDashboard::Preferences& p){
   if(!p.valid())return false;
-  JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;d["carousel"]=p.carousel;d["menuTheme"]=static_cast<unsigned>(p.menuTheme);
+  JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;d["carousel"]=p.carousel;d["carouselStyle"]=static_cast<unsigned>(p.carouselStyle);d["menuTheme"]=static_cast<unsigned>(p.menuTheme);
   return writeJson(PREFS,d);
 }
 namespace {

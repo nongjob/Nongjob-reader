@@ -31,6 +31,7 @@ class HomeActivity final : public Activity {
   }
   smartSleep::HomeSnapshot homeWidgets_;
   bool carousel_=false,verseReady_=false;
+  calmDashboard::CarouselStyle carouselStyle_=calmDashboard::CarouselStyle::Soft;
   pocketCarousel::State carouselState_;
   DailyVerseSource carouselVerse_;
   int calendarOffset_=0;

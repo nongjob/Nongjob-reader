@@ -312,7 +312,7 @@ void HomeActivity::onEnter() {
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   homeWidgets_={};
-  const auto prefs=smartSleep::loadPreferences();homeWidgets_.theme=prefs.menuTheme;calendarBE_=prefs.buddhist;
+  const auto prefs=smartSleep::loadPreferences();homeWidgets_.theme=prefs.menuTheme;calendarBE_=prefs.buddhist;carouselStyle_=prefs.carouselStyle;
   carousel_=prefs.carousel&&!BoardConfig::hasTouch()&&renderer.getScreenWidth()<renderer.getScreenHeight();
   if(carousel_){
     loadRecentBooks(1);hasContinueReading=!recentBooks.empty();
