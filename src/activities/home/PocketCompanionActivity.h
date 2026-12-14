@@ -9,6 +9,7 @@ class PocketCompanionActivity final : public Activity {
   bool gamesOnly_=false;
   calmDashboard::MenuTheme menuTheme_=calmDashboard::MenuTheme::System;
   int initial_=0;
+  bool direct_=false;
   int selected=0,cursor=0,year=2026,month=1,todayYear=0,todayMonth=0,todayDay=0;
   bool hasDate=false,be=true,saved=true;
   pocket::OX ox;
@@ -28,7 +29,7 @@ class PocketCompanionActivity final : public Activity {
   void recordWin(int);
  public:
   // 0 = all, 1 = calendar, 2 = weather, 3 = reading stats, 4 = games.
-  PocketCompanionActivity(GfxRenderer& r,MappedInputManager& i,int initial=0):Activity("PocketCompanion",r,i),gamesOnly_(initial==4),initial_(initial){}
+  PocketCompanionActivity(GfxRenderer& r,MappedInputManager& i,int initial=0):Activity("PocketCompanion",r,i),gamesOnly_(initial==4),initial_(initial),direct_(initial>=5){}
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;

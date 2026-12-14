@@ -31,7 +31,7 @@
 // indexed book so an allocation failure remains recoverable on the C3.
 class LibraryListActivity final : public UiTabListActivity {
  public:
-  LibraryListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  LibraryListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,bool favorites=false);
 
   void onEnter() override;
   void onExit() override;

@@ -24,6 +24,16 @@
 #include "CrossPointSettings.h"
 #include "ModernHomeLayout.h"
 #include "PocketCompanionActivity.h"
+#include "PocketModels.h"
+#include "CompanionMenuUi.h"
+#include "BibleNavigationActivity.h"
+#include "BibleSearchActivity.h"
+#include "BiblePlanActivity.h"
+#include "BibleHomeActivity.h"
+#include "activities/settings/CalmDashboardActivity.h"
+#include "activities/library/LibraryListActivity.h"
+#include <HalClock.h>
+#include <ctime>
 #include "DictionaryLookupActivity.h"
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
@@ -301,7 +311,16 @@ void HomeActivity::onEnter() {
   hasPlugins = SETTINGS.pluginsEnabled != 0;
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  homeWidgets_={};homeWidgets_.theme=smartSleep::loadPreferences().menuTheme;
+  homeWidgets_={};
+  const auto prefs=smartSleep::loadPreferences();homeWidgets_.theme=prefs.menuTheme;calendarBE_=prefs.buddhist;
+  carousel_=prefs.carousel&&!BoardConfig::hasTouch()&&renderer.getScreenWidth()<renderer.getScreenHeight();
+  if(carousel_){
+    loadRecentBooks(1);hasContinueReading=!recentBooks.empty();
+    if(hasContinueReading){continueReadingProgress=loadBookProgress(recentBooks.front().path);resolveGridCoverPaths();}
+    if(initialMenuItem==HomeMenuItem::DAILY_VERSE)carouselState_.page=pocketCarousel::Bible;
+    else if(initialMenuItem==HomeMenuItem::SETTINGS_MENU||initialMenuItem==HomeMenuItem::FILE_TRANSFER||initialMenuItem==HomeMenuItem::PLUGINS||initialMenuItem==HomeMenuItem::OPDS_BROWSER)carouselState_.page=pocketCarousel::Tools;
+    requestUpdate();return;
+  }
   if (UITheme::getInstance().hasCoverGridHome()&&!modernEnabled(renderer,false,homeWidgets_.theme)) {
     // Screen-lifetime interaction tables and component properties exceed the stack budget.
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
@@ -380,6 +399,7 @@ void HomeActivity::freeCoverBuffer() {
 }
 
 void HomeActivity::loop() {
+  if(carousel_){loopCarousel();return;}
   const int menuCount = getMenuItemCount();
   const auto& metrics = UITheme::getInstance().getMetrics();
 
@@ -560,6 +580,7 @@ void HomeActivity::loop() {
 }
 
 void HomeActivity::render(RenderLock&&) {
+  if(carousel_){renderCarousel();return;}
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();

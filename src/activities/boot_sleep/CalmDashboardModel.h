@@ -21,6 +21,7 @@ struct Preferences {
   uint16_t mask=presets[0];
   bool dark=false, buddhist=false, home=true;
   MenuTheme menuTheme=MenuTheme::System;
+  bool carousel=true;
   bool has(uint16_t flag)const{return (mask&flag)!=0;}
   bool valid()const{return mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=3;}
   void toggle(uint16_t flag){const uint16_t next=mask^flag;if(next>0&&(next&~ALL)==0)mask=next;}

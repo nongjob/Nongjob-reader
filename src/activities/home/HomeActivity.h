@@ -4,6 +4,8 @@
 
 #include "./FileBrowserActivity.h"
 #include "RecentBooksStore.h"
+#include "PocketCarouselModel.h"
+#include "DailyVerseActivity.h"
 #include "activities/Activity.h"
 #include "activities/boot_sleep/SmartSleepDashboard.h"
 #include "components/CoverGridHomeUi.h"
@@ -28,6 +30,17 @@ class HomeActivity final : public Activity {
     return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
   }
   smartSleep::HomeSnapshot homeWidgets_;
+  bool carousel_=false,verseReady_=false;
+  pocketCarousel::State carouselState_;
+  DailyVerseSource carouselVerse_;
+  int calendarOffset_=0;
+  bool calendarBE_=false;
+  void loopCarousel();
+  void renderCarousel();
+  int carouselCount()const;
+  const char* carouselLabel(int row)const;
+  void activateCarousel(int row);
+  void refreshCarouselPrefs();
   bool hasContinueReading = false;
   int continueReadingProgress = -1;
   bool coverRendered = false;      // Track if cover has been rendered once

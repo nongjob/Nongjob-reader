@@ -78,6 +78,7 @@ void PocketCompanionActivity::recordWin(int i){if(wins[i]<999999)++wins[i];}
 void PocketCompanionActivity::onEnter(){
   Activity::onEnter();menuTheme_=smartSleep::loadPreferences().menuTheme;loadScores();
   if(initial_>=1&&initial_<=3){const int target=initial_;initial_=0;enter(static_cast<View>(target));}
+  else if(initial_>=5&&initial_<=8){const int n=initial_;initial_=0;enter(n==5?View::OX:n==6?View::Blackjack:n==7?View::Sudoku:View::Location);}
   else requestUpdate();
 }
 void PocketCompanionActivity::enter(View v){
@@ -96,7 +97,7 @@ void PocketCompanionActivity::enter(View v){
 void PocketCompanionActivity::loop(){
   using B=MappedInputManager::Button;
   if(mappedInput.wasReleased(B::Back)){
-    if(view==View::Menu){finish();return;}
+    if(view==View::Menu||direct_){finish();return;}
     view=View::Menu;cursor=0;requestUpdate();return;
   }
   const bool left=mappedInput.wasReleased(B::Left),right=mappedInput.wasReleased(B::Right);

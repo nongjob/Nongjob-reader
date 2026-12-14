@@ -5,6 +5,7 @@
 #include <algorithm>
 #include "BibleSearchModel.h"
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include "components/UITheme.h"
 #include "fontIds.h"
 namespace {
@@ -37,7 +38,33 @@ void BibleNavigationActivity::onEnter(){
   Activity::onEnter();error_=!loadBooks();
   if(error_)books_.clear();
   else if(testament_!=0)books_.erase(std::remove_if(books_.begin(),books_.end(),[this](const auto& b){return b.old!=(testament_==1);}),books_.end());
+  if(resume_&&!error_)restorePosition();
   requestUpdate();
+}
+void BibleNavigationActivity::savePosition(){
+  if(!positionDirty_||books_.empty()||chapters_.empty())return;
+  JsonDocument d;d["code"]=books_[book_].code;d["chapter"]=chapters_[chapter_].number;d["verse"]=chapters_[chapter_].verses[verse_];d["lang"]=language_;
+  String raw;serializeJson(d,raw);
+  if(Storage.ensureDirectoryExists("/.crosspoint")&&Storage.writeFile("/.crosspoint/bible-position.tmp",raw)&&Storage.replaceFile("/.crosspoint/bible-position.tmp","/.crosspoint/bible-position.json"))positionDirty_=false;
+}
+void BibleNavigationActivity::onExit(){savePosition();Activity::onExit();}
+void BibleNavigationActivity::prepareForSleep(){savePosition();}
+bool BibleNavigationActivity::restorePosition(){
+  std::string raw;JsonDocument d;
+  if(!Storage.readFileToString("BNV","/.crosspoint/bible-position.json",512,raw)||deserializeJson(d,raw))return false;
+  const std::string code=d["code"]|"";
+  const int ch=d["chapter"]|0,v=d["verse"]|0;
+  for(size_t b=0;b<books_.size();++b)if(books_[b].code==code){
+    book_=b;if(!loadChapters())break;
+    for(size_t i=0;i<chapters_.size();++i)if(chapters_[i].number==ch){
+      chapter_=i;const auto& list=chapters_[i].verses;
+      const auto it=std::find(list.begin(),list.end(),v);
+      if(it!=list.end()&&loadVerse(static_cast<int>(it-list.begin()))){
+        stage_=3;language_=std::clamp(d["lang"]|0,0,2);positionDirty_=false;return true;
+      }break;
+    }break;
+  }
+  book_=chapter_=verse_=0;chapters_.clear();return false;
 }
 bool BibleNavigationActivity::loadVerse(int verse){
   if(verse<0||verse>=static_cast<int>(chapters_[chapter_].verses.size()))return false;
@@ -55,7 +82,7 @@ bool BibleNavigationActivity::loadVerse(int verse){
         if(over||line.empty())return false;
         const auto v=bibleSearch::split(line);uint16_t n=0;
         if(!bibleNav::number(v.reference,300,n)||n!=ch.verses[verse]||v.thai.empty())return false;
-        thai_=std::string(v.thai);english_=std::string(v.english);verse_=verse;page_=0;return true;
+        thai_=std::string(v.thai);english_=std::string(v.english);verse_=verse;page_=0;positionDirty_=true;return true;
       }
       if(c<0)break;
       ++row;line.clear();over=false;
@@ -82,8 +109,8 @@ void BibleNavigationActivity::moveVerse(int direction){
 void BibleNavigationActivity::loop(){
   using B=MappedInputManager::Button;
   if(stage_==3){
-    if(mappedInput.wasReleased(B::Back)){stage_=2;selected_=verse_;error_=false;requestUpdate();return;}
-    if(mappedInput.wasReleased(B::Confirm)){language_=(language_+1)%3;page_=0;}
+    if(mappedInput.wasReleased(B::Back)){savePosition();stage_=2;selected_=verse_;error_=false;requestUpdate();return;}
+    if(mappedInput.wasReleased(B::Confirm)){language_=(language_+1)%3;page_=0;positionDirty_=true;}
     else if(mappedInput.wasReleased(B::Up)||mappedInput.wasReleased(B::Left))moveVerse(-1);
     else if(mappedInput.wasReleased(B::Down)||mappedInput.wasReleased(B::Right))moveVerse(1);
     else return;
