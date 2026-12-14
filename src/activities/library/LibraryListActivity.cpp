@@ -356,14 +356,19 @@ void LibraryListActivity::showRecentBookOptions(const int entry) {
   }
 
   // Read user metadata before showing the actions; restore the index handle.
-  JsonDocument doc;
-  const bool reopen = index.isOpen();
-  index.close();
-  const bool metadataOk = readShelves(doc);
-  const auto book = doc["books"][path.c_str()];
-  const bool favorite = metadataOk && (book["favorite"] | false);
-  const std::string tag = metadataOk ? std::string(book["tag"] | "") : std::string();
-  if (reopen && !index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");
+  bool metadataOk = false, favorite = false;
+  std::string tag;
+  {
+    RenderLock lock(*this);
+    JsonDocument doc;
+    const bool reopen = index.isOpen();
+    index.close();
+    metadataOk = readShelves(doc);
+    const auto book = doc["books"][path.c_str()].as<JsonObjectConst>();
+    favorite = metadataOk && (book["favorite"] | false);
+    if (metadataOk) tag = book["tag"] | "";
+    if (reopen && !index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");
+  }
   const char* options[] = {
     tr(STR_OPEN),
     favorite ? shelfLabel("Remove favorite", "ลบรายการโปรด") : shelfLabel("Add favorite", "เพิ่มรายการโปรด"),
@@ -397,7 +402,7 @@ void LibraryListActivity::showRecentBookOptions(const int entry) {
             index.close();
             JsonDocument data;
             if (readShelves(data)) {
-              const auto entry = data["books"][path.c_str()];
+              const auto entry = data["books"][path.c_str()].as<JsonObjectConst>();
               const bool oldFavorite = entry["favorite"] | false;
               const std::string oldTag = entry["tag"] | "";
               ok = writeShelf(data, path, toggle ? !oldFavorite : oldFavorite, toggle ? oldTag : newTag);
@@ -812,7 +817,7 @@ void LibraryListActivity::applyFilter() {
     if (favorites || folder || tagged) {
       std::string path;
       if (!index.readPath(record, path)) continue;
-      const auto entry = shelves["books"][path.c_str()];
+      const auto entry = shelves["books"][path.c_str()].as<JsonObjectConst>();
       const bool match = favorites ? (entry["favorite"] | false) :
           folder ? parentFolder(path) == query.substr(8) :
           std::string(entry["tag"] | "") == query.substr(5);
