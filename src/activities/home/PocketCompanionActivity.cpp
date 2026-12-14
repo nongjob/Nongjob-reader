@@ -1,4 +1,7 @@
 #include "PocketCompanionActivity.h"
+#include "CompanionMenuUi.h"
+#include "DictionaryLookupActivity.h"
+#include <Memory.h>
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <HalClock.h>
@@ -73,7 +76,7 @@ void PocketCompanionActivity::cycleGoal(){
 }
 void PocketCompanionActivity::recordWin(int i){if(wins[i]<999999)++wins[i];}
 void PocketCompanionActivity::onEnter(){
-  Activity::onEnter();loadScores();
+  Activity::onEnter();menuTheme_=smartSleep::loadPreferences().menuTheme;loadScores();
   if(initial_>=1&&initial_<=3){const int target=initial_;initial_=0;enter(static_cast<View>(target));}
   else requestUpdate();
 }
@@ -103,8 +106,16 @@ void PocketCompanionActivity::loop(){
   const int delta=(left||up)?-1:1;
   switch(view){
     case View::Menu:
-      if(ok){constexpr View entries[]={View::Calendar,View::Weather,View::Stats,View::OX,View::Blackjack,View::Sudoku,View::Location};enter(entries[selected+(gamesOnly_?3:0)]);return;}
-      {const int n=gamesOnly_?3:7;selected=(selected+n+delta)%n;}break;
+      if(ok){
+        if(!gamesOnly_&&selected==7){
+          auto a=makeUniqueNoThrow<DictionaryLookupActivity>(renderer,mappedInput);
+          if(a)startActivityForResult(std::move(a),nullptr);
+          return;
+        }
+        constexpr View entries[]={View::Calendar,View::Weather,View::Stats,View::OX,View::Blackjack,View::Sudoku,View::Location};
+        enter(entries[selected+(gamesOnly_?3:0)]);return;
+      }
+      {const int n=gamesOnly_?3:8;selected=(selected+n+delta)%n;}break;
     case View::Calendar:
       if(ok)be=!be;
       else if(hasDate){int next=year*12+month-1+delta;if(next>=2000*12&&next<2100*12){year=next/12;month=next%12+1;}}
@@ -140,7 +151,7 @@ void PocketCompanionActivity::render(RenderLock&&){
   const int w=renderer.getScreenWidth(),top=m.topPadding+m.headerHeight+m.verticalSpacing;
   const int bottom=renderer.getScreenHeight()-m.buttonHintsHeight-m.verticalSpacing;
   const int lh=renderer.getLineHeight(UI_10_FONT_ID);
-  const char* labels[]={tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS),tr(STR_POCKET_OX),"Blackjack","Sudoku",tr(STR_POCKET_LOCATION)};
+  const char* labels[]={tr(STR_POCKET_CALENDAR),tr(STR_POCKET_WEATHER),tr(STR_POCKET_STATS),tr(STR_POCKET_OX),"Blackjack","Sudoku",tr(STR_POCKET_LOCATION),tr(STR_DICT_TRANSLATE)};
   const char* title=gamesOnly_?tr(STR_POCKET_GAMES):tr(STR_POCKET_HOME);
   if(view!=View::Menu){const int idx=view==View::Location?6:static_cast<int>(view)-1;title=labels[idx];}
   GUI.drawHeader(renderer,Rect{0,m.topPadding,w,m.headerHeight},title,nullptr,false);
@@ -149,12 +160,22 @@ void PocketCompanionActivity::render(RenderLock&&){
   auto number=[&](int v,int x,int yy,int width){snprintf(buf,sizeof(buf),"%d",v);renderer.drawText(UI_10_FONT_ID,x+(width-renderer.getTextWidth(UI_10_FONT_ID,buf))/2,yy,buf);};
   if(view==View::Menu||view==View::Location){
     // Fixed-window list: all rows remain reachable on small screens.
-    const int n=view==View::Menu?(gamesOnly_?3:7):placeCount,sel=view==View::Menu?selected:cursor;
-    const int rows=std::max(1,(bottom-top-lh)/(lh+10)),start=std::max(0,std::min(sel-rows/2,n-rows));
-    for(int i=start;i<n&&i<start+rows;++i){
-      const bool active=i==sel;const char* label=view==View::Menu?labels[i+(gamesOnly_?3:0)]:places[i].name;
-      if(active)renderer.fillRect(content.x+4,y,content.width-8,lh+8,true);
-      renderer.drawText(UI_10_FONT_ID,content.x+12,y+4,label,!active);y+=lh+10;
+    const int n=view==View::Menu?(gamesOnly_?3:8):placeCount,sel=view==View::Menu?selected:cursor;
+    const bool custom=menuTheme_!=calmDashboard::MenuTheme::System;
+    const int rh=custom?companionMenu::rowHeight(renderer,menuTheme_):lh+10;
+    const int reserve=view==View::Location?2*(lh+4):0;
+    const int rows=std::max(1,(bottom-top-reserve)/rh),start=std::max(0,std::min(sel-rows/2,n-rows));
+    using Icon=companionMenu::Icon;
+    constexpr Icon icons[]={Icon::Calendar,Icon::Weather,Icon::Stats,Icon::Game,Icon::Cards,Icon::Grid,Icon::Location,Icon::Search};
+    for(int i=start;i<n&&i<start+rows&&y+rh<=bottom-reserve;++i){
+      const bool active=i==sel;const int index=i+(gamesOnly_?3:0);
+      const char* label=view==View::Menu?labels[index]:places[i].name;
+      if(custom)companionMenu::row(renderer,content.x+12,y,content.width-24,rh,menuTheme_,active,label,view==View::Menu?icons[index]:Icon::Location);
+      else{
+        if(active)renderer.fillRect(content.x+4,y,content.width-8,lh+8,true);
+        renderer.drawText(UI_10_FONT_ID,content.x+12,y+4,label,!active);
+      }
+      y+=rh;
     }
     if(view==View::Location){center(tr(STR_POCKET_LOCATION_HINT));if(!saved)center(tr(STR_POCKET_SAVE_ERROR));}
   } else if(view==View::Calendar){

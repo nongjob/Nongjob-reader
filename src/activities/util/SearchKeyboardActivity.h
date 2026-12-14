@@ -1,7 +1,6 @@
 #pragma once
 #include "activities/Activity.h"
-// Small bilingual search-only keyboard. Linear selection works with the
-// four-button X3, unlike a grid requiring four independent directions.
+// Direct QWERTY/Thai keyboard: side buttons move rows, front buttons move keys.
 class SearchKeyboardActivity final : public Activity {
   std::string title_, text_;
   bool thai_;

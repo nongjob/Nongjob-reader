@@ -1,4 +1,5 @@
 #pragma once
+#include <I18n.h>
 #include "activities/Activity.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"

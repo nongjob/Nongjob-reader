@@ -1,11 +1,13 @@
 #pragma once
 #include "activities/Activity.h"
 #include "PocketModels.h"
+#include "activities/boot_sleep/CalmDashboardModel.h"
 #include <cstdint>
 class PocketCompanionActivity final : public Activity {
   enum class View : uint8_t { Menu, Calendar, Weather, Stats, OX, Blackjack, Sudoku, Location };
   View view=View::Menu;
   bool gamesOnly_=false;
+  calmDashboard::MenuTheme menuTheme_=calmDashboard::MenuTheme::System;
   int initial_=0;
   int selected=0,cursor=0,year=2026,month=1,todayYear=0,todayMonth=0,todayDay=0;
   bool hasDate=false,be=true,saved=true;

@@ -1,6 +1,8 @@
 #include "BibleHomeActivity.h"
 #include "BibleSearchActivity.h"
 #include "BiblePlanActivity.h"
+#include "CompanionMenuUi.h"
+#include "activities/boot_sleep/SmartSleepDashboard.h"
 
 #include <HalStorage.h>
 #include <I18n.h>
@@ -15,6 +17,7 @@ constexpr int kCount = sizeof(kPaths) / sizeof(kPaths[0]);
 }
 void BibleHomeActivity::onEnter() {
   Activity::onEnter();
+  menuTheme_=smartSleep::loadPreferences().menuTheme;
   requestUpdate();
 }
 void BibleHomeActivity::loop() {
@@ -65,10 +68,16 @@ void BibleHomeActivity::render(RenderLock&&) {
                  tr(STR_BIBLE_HOME), nullptr, false);
   const char* labels[] = {tr(STR_DAILY_VERSE), tr(STR_BIBLE_OLD), tr(STR_BIBLE_NEW),
                           tr(STR_BIBLE_PLAN30), tr(STR_BIBLE_PLAN90), tr(STR_BIBLE_PLAN365), tr(STR_BIBLE_SEARCH), tr(STR_BIBLE_SAVED), tr(STR_BIBLE_PLAN_TRACKER)};
-  const int rowHeight = std::max(1, GUI.getMenuRowHeight(renderer) + m.menuSpacing);
+  const bool custom=menuTheme_!=calmDashboard::MenuTheme::System;
+  const int rowHeight=custom?companionMenu::rowHeight(renderer,menuTheme_):std::max(1,GUI.getMenuRowHeight(renderer)+m.menuSpacing);
   const int visible = std::max(1, std::min(kCount, (bottom-top-2*renderer.getLineHeight(UI_10_FONT_ID))/rowHeight));
   const int first = std::max(0,std::min(selected-visible/2,kCount-visible));
-  GUI.drawButtonMenu(renderer, Rect{content.x, top, content.width,
+  if(custom){
+    using Icon=companionMenu::Icon;
+    constexpr Icon icons[]={Icon::Book,Icon::Book,Icon::Book,Icon::Calendar,Icon::Calendar,Icon::Calendar,Icon::Search,Icon::Bookmark,Icon::Stats};
+    for(int i=0;i<visible&&top+(i+1)*rowHeight<=bottom-2*renderer.getLineHeight(UI_10_FONT_ID);++i)
+      companionMenu::row(renderer,content.x+12,top+i*rowHeight,content.width-24,rowHeight,menuTheme_,first+i==selected,labels[first+i],icons[first+i]);
+  }else GUI.drawButtonMenu(renderer, Rect{content.x, top, content.width,
                      bottom - top - 2 * renderer.getLineHeight(UI_10_FONT_ID)},
                      visible, selected-first,
                      [&labels,first](int i) { return std::string(labels[first+i]); },
