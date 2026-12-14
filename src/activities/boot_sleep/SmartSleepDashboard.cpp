@@ -42,16 +42,16 @@ struct Location {
   double lon = 0;
   std::string name;
 };
-struct Forecast {
+struct ForecastDay {
   std::string date;
   float high = 0, low = 0;
   int rain = 0, code = 0;
 };
-struct Weather {
+struct CachedWeather {
   time_t fetched = 0;
   float temp = 0;
   int code = 0;
-  Forecast days[7];
+  ForecastDay days[7];
   int count = 0;
 };
 
@@ -95,7 +95,7 @@ bool matches(const JsonDocument& doc, const Location& loc) {
          std::abs(doc["lon"].as<double>() - loc.lon) < 0.0001;
 }
 
-bool parseWeather(JsonVariantConst data, Weather& out) {
+bool parseWeather(JsonVariantConst data, CachedWeather& out) {
   const auto current = data["current"];
   const auto daily = data["daily"];
   if (!current["temperature_2m"].is<float>() || !current["weather_code"].is<int>()) return false;
@@ -123,7 +123,7 @@ bool parseWeather(JsonVariantConst data, Weather& out) {
   return true;
 }
 
-bool cached(const Location& loc, Weather& out) {
+bool cached(const Location& loc, CachedWeather& out) {
   JsonDocument doc;
   if (!readJson(CACHE, doc) || !matches(doc, loc)) return false;
   out.fetched = static_cast<time_t>(doc["fetched"].as<int64_t>());
@@ -167,7 +167,7 @@ int dailyGoal(){
   return readingStats::validGoal(d["minutes"]|readingStats::defaultGoal);
 }
 std::string weatherLine(){
-  Location loc; Weather w;
+  Location loc; CachedWeather w;
   if(!location(loc)||!cached(loc,w))return tr(STR_CALM_WEATHER_NONE);
   char buf[96];
   const auto now=utcNow();
@@ -200,7 +200,8 @@ void renderLargeClock(GfxRenderer& renderer,const char* text,int x,int y,int wid
     total+=advance;top=std::max(top,bearing);
   }
   if(total<=0||top<=0)return;
-  const int scale=std::max(1,std::min({1024,(width-4)*4096/total,(height-4)*256/top}));
+  const int scale=calmDashboard::clockScale(width,height,total,top);
+  if(scale<=0)return;
   const int advance=total*scale/4096;
   int cursor=x+(width-advance)/2;
   const int baseline=y+(height+top*scale/256)/2;
@@ -218,11 +219,8 @@ HomeSnapshot loadHomeSnapshot(){
     snprintf(stamp,sizeof(stamp),"%02d/%02d/%d %s",local.tm_mday,local.tm_mon+1,local.tm_year+1900+(prefs.buddhist?543:0),prefs.buddhist?"BE":"CE");
     data.date=stamp;
   }else{data.clock="--:--";data.date=tr(STR_POCKET_SET_CLOCK);}
-  DailyVerseSource source;source.loadDaily();
-  // Home is a short preview. Full verse is accessible from Bible.
-  data.verse=source.reference();
-  if(!source.thai().empty()){data.verse+=" | ";data.verse+=source.thai();}
-  else if(!source.english().empty()){data.verse+=" | ";data.verse+=source.english();}
+  // Minimal Home does not render a verse. Keep SD verse loading in the
+  // Bible and explicitly enabled sleep verse widget only.
   data.weather=weatherLine();data.reading=readingLine();
   return data;
 }
@@ -247,7 +245,7 @@ bool beginWeatherRefresh() {
   const time_t now = utcNow();
   // Do not repeatedly wake the radio when there is no trustworthy clock.
   if (now < MIN_DATE) return false;
-  Weather weather;
+  CachedWeather weather;
   if (cached(loc, weather) && now >= weather.fetched && now - weather.fetched < REFRESH_SECONDS) return false;
   JsonDocument previous;
   if (readJson(ATTEMPT, previous) && matches(previous, loc)) {
@@ -281,7 +279,7 @@ void refreshWeather() {
         return true;
       })) return;
   JsonDocument data;
-  Weather parsed;
+  CachedWeather parsed;
   if (deserializeJson(data, raw) || !parseWeather(data.as<JsonVariantConst>(), parsed)) return;
   const time_t now = utcNow();
   if (now < MIN_DATE) return;
@@ -299,7 +297,7 @@ bool setLocation(const char* name,double lat,double lon) {
 }
 
 void renderForecast(GfxRenderer& renderer,int top,int bottom) {
-  Location loc; Weather w;
+  Location loc; CachedWeather w;
   const int line=renderer.getLineHeight(UI_10_FONT_ID);
   int y=top; char buf[100];
   auto center=[&](const char* text){if(y+line<=bottom)renderer.drawCenteredText(UI_10_FONT_ID,y,text);y+=line+4;};
@@ -320,7 +318,7 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
   const int bottom=area.y+area.height-pad-line-4;
   const int top=area.y+pad;
   // Calm preset: centered clock and a compact, unframed status row.
-  if(p.valid()&&(p.mask&~(Clock|Date|Battery|Weather))==0){
+  if(p.valid()&&(p.mask&~(calmDashboard::Clock|calmDashboard::Date|calmDashboard::Battery|calmDashboard::Weather))==0){
     const auto now=utcNow();tm local{};
     const bool valid=now>=MIN_DATE&&localtime_r(&now,&local);
     char stamp[96];std::string detail;
@@ -337,7 +335,7 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
       else snprintf(stamp,sizeof(stamp),"%s",tr(STR_POCKET_SET_CLOCK));
       drawLine(renderer,UI_12_FONT_ID,x,y,width,stamp);y+=body+18;
     }
-    if(p.has(Weather))detail=weatherLine();
+    if(p.has(calmDashboard::Weather))detail=weatherLine();
     if(p.has(Battery)){
       uint16_t battery=0;if(!detail.empty())detail+="  |  ";
       if(powerManager.readBatteryPercentage(battery))snprintf(stamp,sizeof(stamp),"%s %u%%",tr(STR_BATTERY),static_cast<unsigned>(battery));
@@ -397,7 +395,7 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
   if(const auto slot=frame(calmDashboard::Forecast);slot.height){
     int y=slot.y+5;
     cardLine(slot,y,UI_10_FONT_ID,weatherLine());
-    Location loc;Weather w;
+    Location loc;CachedWeather w;
     if(location(loc)&&cached(loc,w)){
       for(int day=0;day<std::min(3,w.count);++day){
         const auto& d=w.days[day];snprintf(buf,sizeof(buf),"%s  %.0f/%.0f C  %d%%",d.date.c_str()+5,d.high,d.low,d.rain);

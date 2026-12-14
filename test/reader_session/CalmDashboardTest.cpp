@@ -15,3 +15,14 @@ TEST(CalmDashboard, MasksAndMinimumSize){
   EXPECT_TRUE(l.make(p,0,200,20));EXPECT_EQ(l.slots[calmDashboard::Month].height,0);
   p.mask=512;EXPECT_FALSE(p.valid());EXPECT_FALSE(l.make(p,0,500,20));
 }
+
+TEST(CalmDashboard, ClockScaleFitsBothAxesAndHandlesInvalidBounds){
+  using calmDashboard::clockScale;
+  EXPECT_EQ(clockScale(400,150,1600,24),1013);
+  EXPECT_EQ(clockScale(400,40,1600,24),384);
+  EXPECT_EQ(clockScale(1000,1000,1600,24),1024);
+  EXPECT_EQ(clockScale(4,100,1600,24),0);
+  EXPECT_EQ(clockScale(400,0,1600,24),0);
+  EXPECT_EQ(clockScale(400,150,0,24),0);
+  EXPECT_EQ(clockScale(400,150,1600,0),0);
+}

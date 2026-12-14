@@ -8,6 +8,14 @@ enum Widget : uint16_t { Clock=1, Date=2, Battery=4, Weather=8, Verse=16, Readin
 constexpr uint16_t ALL=255;
 constexpr uint16_t presets[]={Clock|Date|Battery|Weather,
   Clock|Date|Battery|Reading|Weather,Clock|Date|Battery|Verse|Plan|Reading,ALL};
+// ESP32 int32_t can be long while host int32_t is int. Keep a single
+// explicit arithmetic type, and return zero for unusable drawing bounds.
+constexpr int clockScale(int width,int height,int32_t advanceFP,int top) {
+  if(width<=4||height<=4||advanceFP<=0||top<=0)return 0;
+  const int64_t fitWidth=int64_t(width-4)*4096/advanceFP;
+  const int64_t fitHeight=int64_t(height-4)*256/top;
+  return static_cast<int>(std::min<int64_t>(1024,std::min(fitWidth,fitHeight)));
+}
 struct Preferences {
   uint16_t mask=presets[0];
   bool dark=false, buddhist=false, home=true;

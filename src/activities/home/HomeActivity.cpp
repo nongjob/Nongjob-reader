@@ -17,6 +17,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cstdio>
+#include <utility>
 #include <vector>
 
 #include "CrossPointSettings.h"
