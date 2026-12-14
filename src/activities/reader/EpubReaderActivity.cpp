@@ -1368,9 +1368,11 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       openFootnoteSelect(true);
       break;
     }
+    case EpubReaderMenuActivity::MenuAction::QUICK_FONT_SIZE:
     case EpubReaderMenuActivity::MenuAction::TEXT_SETTINGS: {
+      const bool quickSize=action==EpubReaderMenuActivity::MenuAction::QUICK_FONT_SIZE;
       startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
-                                                                    TextSettingsActivity::Tab::Family),
+                                                                    quickSize?TextSettingsActivity::Tab::Size:TextSettingsActivity::Tab::Family),
                              [this](const ActivityResult&) {
                                {
                                  RenderLock lock;
@@ -3384,6 +3386,11 @@ std::string EpubReaderActivity::moreRowValue(int row) const {
   static_assert(std::size(kOrient) == CrossPointSettings::ORIENTATION_COUNT, "orientation labels");
   if (row < 0 || row >= static_cast<int>(moreItems.size())) return "";
   switch (moreItems[row].action) {
+    case MA::QUICK_FONT_SIZE:return std::to_string(SETTINGS.fontPointSize)+" pt";
+    case MA::MANUAL_PAGE_STEP:{
+      const char* labels[]={"1","5","10",tr(STR_SELECT_CHAPTER)};
+      return labels[std::min<int>(SETTINGS.manualPageStep,3)];
+    }
     case MA::ROTATE_SCREEN:
       return I18N.get(kOrient[SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT]);
     case MA::AUTO_PAGE_TURN:
@@ -3405,6 +3412,14 @@ void EpubReaderActivity::activateMoreRow(int row) {
   const auto action = moreItems[row].action;
   // In-place toggles keep the panel open and re-render the page beneath it.
   switch (action) {
+    case MA::MANUAL_PAGE_STEP:{
+      std::vector<std::string> labels={"1","5","10",tr(STR_SELECT_CHAPTER)};
+      overlayPopup.show(StrId::STR_MANUAL_PAGE_STEP,labels,std::min<int>(SETTINGS.manualPageStep,3),[this](int idx){
+        SETTINGS.manualPageStep=static_cast<uint8_t>(idx);SETTINGS.saveToFile();pendingManualTurn=0;
+        requestUpdate();
+      });
+      paintOverlayPopup();return;
+    }
     case MA::ROTATE_SCREEN: {
       static constexpr StrId kOrientIds[] = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW,
                                              StrId::STR_ORIENTATION_INVERTED, StrId::STR_LANDSCAPE_CCW};

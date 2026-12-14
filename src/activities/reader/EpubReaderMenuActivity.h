@@ -32,7 +32,8 @@ class EpubReaderMenuActivity final : public UiListActivity {
     DELETE_CACHE,
     DICTIONARY,
     SEARCH_TEXT,
-    MANUAL_PAGE_STEP
+    MANUAL_PAGE_STEP,
+    QUICK_FONT_SIZE
   };
 
   struct MenuItem {
@@ -59,7 +60,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   // fixed-capacity array avoids any heap allocation for the row list. Labels
   // are set once in the constructor (buildMenuRowItems()); buildScreen()
   // only refreshes rows whose values reflect live state.
-  static constexpr size_t MAX_MENU_ITEMS = 21;
+  static constexpr size_t MAX_MENU_ITEMS = 22;
   freeink::ui::ListItem menuRowItems[MAX_MENU_ITEMS]{};
   void buildMenuRowItems();
 
@@ -82,6 +83,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
 
   OptionPopup optionPopup;
   std::string title = "Reader Menu";
+  std::string fontSizeValue;
   uint8_t pendingOrientation = 0;
   uint8_t selectedPageTurnOption = 0;
   const std::vector<StrId> orientationLabels = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_INVERTED,

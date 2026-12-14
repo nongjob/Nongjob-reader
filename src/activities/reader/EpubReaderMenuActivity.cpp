@@ -65,6 +65,8 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
                                             const bool hasBookmarks, const bool hasClippings) {
   items.clear();
   items.reserve(MAX_MENU_ITEMS);
+  items.push_back({MenuAction::QUICK_FONT_SIZE, StrId::STR_FONT_SIZE});
+  items.push_back({MenuAction::MANUAL_PAGE_STEP, StrId::STR_MANUAL_PAGE_STEP});
   items.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
   items.push_back({MenuAction::SEARCH_TEXT, StrId::STR_BOOK_SEARCH});
   if (hasFootnotes) {
@@ -93,7 +95,6 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   items.push_back({MenuAction::ROTATE_SCREEN, StrId::STR_ORIENTATION});
   items.push_back({MenuAction::AUTO_PAGE_TURN, StrId::STR_AUTO_TURN_PAGES_PER_MIN});
   items.push_back({MenuAction::GO_TO_PERCENT, StrId::STR_GO_TO_PERCENT});
-  items.push_back({MenuAction::MANUAL_PAGE_STEP, StrId::STR_MANUAL_PAGE_STEP});
   items.push_back({MenuAction::SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON});
   items.push_back({MenuAction::DISPLAY_QR, StrId::STR_DISPLAY_QR});
   items.push_back({MenuAction::GO_HOME, StrId::STR_GO_HOME_BUTTON});
@@ -235,6 +236,7 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
   screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), progressLine.c_str(), screen.theme().smallText);
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
+  fontSizeValue=std::to_string(SETTINGS.fontPointSize)+" pt";
   // menuRowItems's labels/actionValue were set once in the constructor (see
   // buildMenuRowItems()); only rows with live values need refreshing here.
   for (size_t i = 0; i < menuItems.size(); i++) {
@@ -243,6 +245,9 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
       menuRowItems[i].value = I18N.get(orientationLabels[pendingOrientation]);
     } else if (action == MenuAction::AUTO_PAGE_TURN) {
       menuRowItems[i].value = pageTurnLabels[selectedPageTurnOption];
+    } else if(action==MenuAction::QUICK_FONT_SIZE){
+      // Store the value in the activity, not a temporary string.
+      menuRowItems[i].value=fontSizeValue.c_str();
     } else if(action==MenuAction::MANUAL_PAGE_STEP){
       menuRowItems[i].value=manualStepLabels[std::min<int>(SETTINGS.manualPageStep,3)];
     } else if (action == MenuAction::NIGHT_MODE) {

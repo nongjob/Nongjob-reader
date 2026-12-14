@@ -106,7 +106,8 @@ void TextSettingsActivity::onEnter() {
   for (auto& n : tabNavs) n.selected = 1;  // default to the first list row
   tabNavs[static_cast<int>(Tab::Family)].selected = currentFamilyIndex_ + 1;
   tabNavs[static_cast<int>(Tab::Size)].selected = currentSizeIndex_ + 1;
-  tabNavs[static_cast<int>(tab_)].selected = 0;  // screen opens with the tab bar focused, not a list row
+  // Direct Size entry starts on the current size, ready for one-button adjustment.
+  if(tab_!=Tab::Size)tabNavs[static_cast<int>(tab_)].selected=0;
 
   rebuildRowItems();
 }
@@ -397,6 +398,7 @@ void TextSettingsActivity::applySize(int listIndex) {
   currentSizeIndex_ = listIndex;
   SETTINGS.fontPointSize = sizes_[listIndex].pointSize;
   sdFontSystem.ensureLoaded(renderer, /*retryUnavailable=*/false);
+  SETTINGS.saveToFile();
 }
 
 void TextSettingsActivity::confirmLayoutRow(int row) {
