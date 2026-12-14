@@ -66,6 +66,7 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   items.clear();
   items.reserve(MAX_MENU_ITEMS);
   items.push_back({MenuAction::QUICK_FONT_SIZE, StrId::STR_FONT_SIZE});
+  items.push_back({MenuAction::READING_PROFILES, StrId::STR_READING_PROFILES});
   items.push_back({MenuAction::MANUAL_PAGE_STEP, StrId::STR_MANUAL_PAGE_STEP});
   items.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
   items.push_back({MenuAction::SEARCH_TEXT, StrId::STR_BOOK_SEARCH});

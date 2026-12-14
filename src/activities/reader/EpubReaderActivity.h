@@ -18,6 +18,7 @@
 #include "LinkNoteTitle.h"
 #include "ProgressMapper.h"
 #include "ReaderActivity.h"
+#include "ReaderProfileModel.h"
 #include "ReaderToolbarUi.h"
 #include "components/OptionPopup.h"
 
@@ -27,6 +28,10 @@ class EpubReaderActivity final : public ReaderActivity {
   HalMemory::PsramBuffer grayPlanes;
   size_t grayPlaneCapacity = 0;
 #endif
+  readerProfile::Profile defaultProfile_;
+  bool profileActive_=false,profileScoped_=false;
+  int initialBibleSpine_=-1;
+  uint16_t initialBibleVerse_=0;
   std::shared_ptr<Epub> epub;
   std::unique_ptr<Epub::SyncMetadata> vocabularyMetadata;
   std::unique_ptr<Section> section = nullptr;
@@ -274,7 +279,10 @@ class EpubReaderActivity final : public ReaderActivity {
                               bool allowFastInitialRefresh)
       : ReaderActivity("EpubReader", renderer, mappedInput, std::move(bookPath), allowFastInitialRefresh) {}
   ~EpubReaderActivity() override;
+  void setInitialBibleJump(int spine,uint16_t verse){initialBibleSpine_=spine;initialBibleVerse_=verse;}
 
+  void onEnter() override;
+  void onExit() override;
   void loop() override;
   void prepareForSleep() override;
   void render(RenderLock&& lock) override;

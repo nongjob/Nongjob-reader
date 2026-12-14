@@ -1,0 +1,38 @@
+name: Build Nongjob Bible Expansion
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/pocket-companion]
+    paths:
+      - '.github/workflows/build-bible-expansion.yml'
+      - 'scripts/build_bible_expansion.py'
+      - 'scripts/build_bible_epub.py'
+      - 'test/test_bible_expansion.py'
+jobs:
+  expansion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Test conversion and exact verse anchors
+        run: |
+          python3 test/test_bible_epub.py
+          python3 test/test_bible_expansion.py
+      - name: Acquire official VPL archives
+        run: |
+          curl --fail --location --retry 3 --max-time 180 -A 'NongjobReader-SDStarter/1.0' https://ebible.org/Scriptures/thaKJV_vpl.zip -o thai.zip
+          curl --fail --location --retry 3 --max-time 180 -A 'NongjobReader-SDStarter/1.0' https://ebible.org/Scriptures/engwebp_vpl.zip -o english.zip
+      - name: Build and validate Bible add-on
+        run: |
+          python3 scripts/build_bible_expansion.py thai.zip english.zip dist
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+      - name: Upload Bible add-on
+        uses: actions/upload-artifact@v6
+        with:
+          name: nongjob-bible-expansion
+          path: dist/
+          if-no-files-found: error

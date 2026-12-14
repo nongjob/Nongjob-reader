@@ -124,12 +124,13 @@ std::string trimStr(const std::string& s) {
 
 void DailyVerseSource::initSource() {
   usingSdFile = false;
+  sourcePath_=Storage.exists(BIBLE_FILE_PATH)?BIBLE_FILE_PATH:"/bible/kjv-v1/daily.txt";
   sdFileSize = 0;
   currentOffset = 0;
   nextOffset = 0;
 
   HalFile file;
-  if (Storage.openFileForRead("VRS", BIBLE_FILE_PATH, file)) {
+  if (Storage.openFileForRead("VRS", sourcePath_, file)) {
     sdFileSize = getHalFileSize(file);
     file.close();
     if (sdFileSize > 0) {
@@ -168,7 +169,7 @@ bool DailyVerseSource::loadSdVerseAt(uint32_t offset, bool alignToNextLine) {
   if (!usingSdFile || sdFileSize == 0) return false;
 
   HalFile file;
-  if (!Storage.openFileForRead("VRS", BIBLE_FILE_PATH, file)) {
+  if (!Storage.openFileForRead("VRS", sourcePath_, file)) {
     usingSdFile = false;
     loadBuiltinVerse(builtinIndex);
     return false;
@@ -227,7 +228,7 @@ void DailyVerseSource::loadSdPrevVerse() {
   if (!usingSdFile || sdFileSize == 0) return;
 
   HalFile file;
-  if (!Storage.openFileForRead("VRS", BIBLE_FILE_PATH, file)) {
+  if (!Storage.openFileForRead("VRS", sourcePath_, file)) {
     usingSdFile = false;
     loadBuiltinVerse(builtinIndex);
     return;

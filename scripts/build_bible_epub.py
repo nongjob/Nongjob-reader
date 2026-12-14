@@ -49,7 +49,7 @@ def plan_groups(books, days):
     count = min(days, len(rows))
     return [rows[i*len(rows)//count:(i+1)*len(rows)//count] for i in range(count)]
 
-def build_epub(output, title, books, language, plan=None):
+def build_epub(output, title, books, language, plan=None, source_note=""):
     e = html.escape
     chapters = []
     for book, entries in books.items():
@@ -73,6 +73,8 @@ def build_epub(output, title, books, language, plan=None):
         for i, (filename, book, chapter, verses) in enumerate(chapters, 1):
             label = f"{book} {chapter}"
             body = [f"<h1>{e(label)}</h1>"]
+            if i == 1 and source_note:
+                body.append(f"<p>{e(source_note)}</p>")
             for j, row in enumerate(verses, 1):
                 verse, thai, english = row[:3]
                 reference = row[3] if plan is not None else str(verse)
@@ -90,7 +92,7 @@ def build_epub(output, title, books, language, plan=None):
         uid = "nongjob-bible-"+hashlib.sha256((title+"-"+language).encode()).hexdigest()[:24]
         z.writestr("OEBPS/nav.xhtml", '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>'+"".join(nav)+"</ol></nav></body></html>")
         z.writestr("OEBPS/toc.ncx", '<?xml version="1.0" encoding="UTF-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="'+uid+'"/></head><docTitle><text>'+e(title)+'</text></docTitle><navMap>'+"".join(ncx)+"</navMap></ncx>")
-        z.writestr("OEBPS/content.opf", '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">'+uid+'</dc:identifier><dc:title>'+e(title)+'</dc:title><dc:language>'+lang+'</dc:language><meta property="dcterms:modified">2026-12-14T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'+"".join(manifest)+'</manifest><spine toc="ncx">'+"".join(spine)+"</spine></package>")
+        z.writestr("OEBPS/content.opf", '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">'+uid+'</dc:identifier><dc:title>'+e(title)+'</dc:title><dc:language>'+lang+'</dc:language><dc:rights>'+e(source_note)+'</dc:rights><meta property="dcterms:modified">2026-12-14T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'+"".join(manifest)+'</manifest><spine toc="ncx">'+"".join(spine)+"</spine></package>")
 
 def write_search_file(path, books):
     # Existing DailyVerseSource uses ref | Thai | English. Do not overwrite

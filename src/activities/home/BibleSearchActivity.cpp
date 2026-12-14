@@ -10,6 +10,7 @@
 namespace {
 constexpr char GENERATED[]="/bible/verses.txt";
 constexpr char EXISTING[]="/bible.txt";
+constexpr char EXPANDED[]="/bible/kjv-v1/verses.txt";
 constexpr size_t SCAN_BUDGET=64*1024;
 constexpr char JOURNAL[]="/.crosspoint/bible-journal-v1.txt";
 }
@@ -88,7 +89,7 @@ void BibleSearchActivity::openKeyboard(){
 void BibleSearchActivity::scan(){
   if(query_.empty())return;
   saveStatus_=0;
-  if(!path_)path_=Storage.exists(GENERATED)?GENERATED:EXISTING;
+  if(!path_)path_=Storage.exists(GENERATED)?GENERATED:Storage.exists(EXPANDED)?EXPANDED:EXISTING;
   HalFile file;
   if(!Storage.exists(path_)){state_=State::Missing;requestUpdate();return;}
   if(!Storage.openFileForRead("BSE",path_,file)){state_=State::Error;requestUpdate();return;}

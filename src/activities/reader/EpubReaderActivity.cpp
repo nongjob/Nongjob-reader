@@ -49,6 +49,7 @@
 #include "QueuedTurns.h"
 #include "ReaderActivity.h"
 #include "ReaderFontSizes.h"
+#include "ReaderProfileActivity.h"
 #include "ReaderLineSpacing.h"
 #include "ReaderToolbarUi.h"
 #include "ReaderUtils.h"
@@ -267,6 +268,20 @@ EpubReaderActivity::~EpubReaderActivity() {
   }
 }
 
+void EpubReaderActivity::onEnter(){
+  defaultProfile_=readerProfile::capture();
+  readerProfile::Profile p;
+  if(Storage.exists(bookPath.c_str())&&readerProfile::read(readerProfile::bookId(bookPath),p)){
+    readerProfile::apply(p);profileActive_=profileScoped_=true;
+  }
+  ReaderActivity::onEnter();
+}
+void EpubReaderActivity::onExit(){
+  if(profileActive_&&epub&&!readerProfile::write(readerProfile::bookId(bookPath),readerProfile::capture()))
+    LOG_ERR("RPF","Unable to save book profile");
+  ReaderActivity::onExit();
+  if(profileScoped_&&defaultProfile_.valid()){readerProfile::apply(defaultProfile_);SETTINGS.saveToFile();}
+}
 bool EpubReaderActivity::loadBook() {
   auto loadedEpub = makeUniqueNoThrow<Epub>(bookPath, "/.crosspoint");
   if (!loadedEpub) {
@@ -341,6 +356,14 @@ bool EpubReaderActivity::loadBook() {
   }
 
   loadLinkStack();
+  if(initialBibleSpine_>=0){
+    if(initialBibleSpine_<epub->getSpineItemsCount()&&initialBibleVerse_>0&&initialBibleVerse_<=300){
+      clearDeferredReposition();cachedVisibleTextOffset.reset();pendingOffsetJump.reset();pendingPageJump.reset();
+      currentSpineIndex=initialBibleSpine_;cachedSpineIndex=-1;cachedChapterTotalPageCount=0;nextPageNumber=0;
+      pendingAnchor="v"+std::to_string(initialBibleVerse_);footnoteDepth=0;
+    }
+    initialBibleSpine_=-1;initialBibleVerse_=0;
+  }
   loadCachedBookmarks();
   if (!CLIPPINGS.loadForBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), "epub")) {
     LOG_ERR("CLIP", "Failed to load clippings for %s", epub->getPath().c_str());
@@ -1366,6 +1389,17 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     }
     case EpubReaderMenuActivity::MenuAction::FOOTNOTES: {
       openFootnoteSelect(true);
+      break;
+    }
+    case EpubReaderMenuActivity::MenuAction::READING_PROFILES:{
+      {
+        RenderLock lock;
+        if(section){rememberCurrentContentOffset();cachedSpineIndex=currentSpineIndex;
+          cachedChapterTotalPageCount=section->pageCount;nextPageNumber=section->currentPage;}
+        section.reset();
+      }
+      startActivityForResult(std::make_unique<ReaderProfileActivity>(renderer,mappedInput,bookPath,profileActive_,profileScoped_),
+        [this](const ActivityResult&){applyReaderTextSettings();requestUpdate();});
       break;
     }
     case EpubReaderMenuActivity::MenuAction::QUICK_FONT_SIZE:
@@ -3611,6 +3645,7 @@ void EpubReaderActivity::restoreSavedPosition() {
 }
 
 void EpubReaderActivity::prepareForSleep() {
+  if(profileActive_&&epub&&!readerProfile::write(readerProfile::bookId(bookPath),readerProfile::capture()))LOG_ERR("RPF","Unable to save sleep profile");
   ReaderActivity::prepareForSleep();
   if (!epub || !KOREADER_STORE.getSyncOnSleep() || !KOREADER_STORE.hasCredentials()) return;
   // Sync On Sleep runs after this activity is gone, so hand over the position now.

@@ -1,6 +1,7 @@
 #include "BibleHomeActivity.h"
 #include "BibleSearchActivity.h"
 #include "BiblePlanActivity.h"
+#include "BibleNavigationActivity.h"
 #include "CompanionMenuUi.h"
 #include "activities/boot_sleep/SmartSleepDashboard.h"
 
@@ -12,7 +13,7 @@
 
 namespace {
 constexpr const char* kPaths[] = {nullptr, "/bible/old.epub", "/bible/new.epub",
-                                  "/bible/plan30.epub", "/bible/plan90.epub", "/bible/plan365.epub", nullptr, nullptr, nullptr};
+                                  "/bible/plan30.epub", "/bible/plan90.epub", "/bible/plan365.epub", nullptr, nullptr, nullptr, nullptr};
 constexpr int kCount = sizeof(kPaths) / sizeof(kPaths[0]);
 }
 void BibleHomeActivity::onEnter() {
@@ -43,13 +44,20 @@ void BibleHomeActivity::loop() {
     activityManager.goToDailyVerse();
     return;
   }
-  if (selected == kCount-1) {
+  if(selected==kCount-1){
+    startActivityForResult(std::make_unique<BibleNavigationActivity>(renderer,mappedInput),nullptr);return;
+  }
+  if (selected == kCount-2) {
     startActivityForResult(std::make_unique<BiblePlanActivity>(renderer,mappedInput),nullptr);
     return;
   }
-  if (selected >= kCount-3) {
-    startActivityForResult(std::make_unique<BibleSearchActivity>(renderer,mappedInput,selected == kCount-2),nullptr);
+  if (selected >= kCount-4) {
+    startActivityForResult(std::make_unique<BibleSearchActivity>(renderer,mappedInput,selected == kCount-3),nullptr);
     return;
+  }
+  const char* expanded[]={nullptr,"/bible/kjv-v1/old.epub","/bible/kjv-v1/new.epub","/bible/kjv-v1/plan30.epub","/bible/kjv-v1/plan90.epub","/bible/kjv-v1/plan365.epub"};
+  if(selected>=1&&selected<=5&&!Storage.exists(kPaths[selected])&&Storage.exists(expanded[selected])){
+    activityManager.goToReader(expanded[selected]);return;
   }
   if(selected==1||selected==2){
     if(!Storage.exists(kPaths[selected])&&Storage.exists("/bible/full.epub")){
@@ -72,14 +80,14 @@ void BibleHomeActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, m.topPadding, renderer.getScreenWidth(), m.headerHeight},
                  tr(STR_BIBLE_HOME), nullptr, false);
   const char* labels[] = {tr(STR_DAILY_VERSE), tr(STR_BIBLE_OLD), tr(STR_BIBLE_NEW),
-                          tr(STR_BIBLE_PLAN30), tr(STR_BIBLE_PLAN90), tr(STR_BIBLE_PLAN365), tr(STR_BIBLE_SEARCH), tr(STR_BIBLE_SAVED), tr(STR_BIBLE_PLAN_TRACKER)};
+                          tr(STR_BIBLE_PLAN30), tr(STR_BIBLE_PLAN90), tr(STR_BIBLE_PLAN365), tr(STR_BIBLE_SEARCH), tr(STR_BIBLE_SAVED), tr(STR_BIBLE_PLAN_TRACKER),tr(STR_BIBLE_NAV_BOOK)};
   const bool custom=menuTheme_!=calmDashboard::MenuTheme::System;
   const int rowHeight=custom?companionMenu::rowHeight(renderer,menuTheme_):std::max(1,GUI.getMenuRowHeight(renderer)+m.menuSpacing);
   const int visible = std::max(1, std::min(kCount, (bottom-top-2*renderer.getLineHeight(UI_10_FONT_ID))/rowHeight));
   const int first = std::max(0,std::min(selected-visible/2,kCount-visible));
   if(custom){
     using Icon=companionMenu::Icon;
-    constexpr Icon icons[]={Icon::Book,Icon::Book,Icon::Book,Icon::Calendar,Icon::Calendar,Icon::Calendar,Icon::Search,Icon::Bookmark,Icon::Stats};
+    constexpr Icon icons[]={Icon::Book,Icon::Book,Icon::Book,Icon::Calendar,Icon::Calendar,Icon::Calendar,Icon::Search,Icon::Bookmark,Icon::Stats,Icon::Book};
     for(int i=0;i<visible&&top+(i+1)*rowHeight<=bottom-2*renderer.getLineHeight(UI_10_FONT_ID);++i)
       companionMenu::row(renderer,content.x+12,top+i*rowHeight,content.width-24,rowHeight,menuTheme_,first+i==selected,labels[first+i],icons[first+i]);
   }else GUI.drawButtonMenu(renderer, Rect{content.x, top, content.width,

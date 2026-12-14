@@ -8,6 +8,7 @@
 // Shared SD/built-in verse source for the reader and retained sleep dashboard.
 class DailyVerseSource {
  protected:
+  const char* sourcePath_="/bible.txt";
   uint32_t sdFileSize = 0;
   uint32_t currentOffset = 0;
   uint32_t nextOffset = 0;

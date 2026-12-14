@@ -33,7 +33,8 @@ class EpubReaderMenuActivity final : public UiListActivity {
     DICTIONARY,
     SEARCH_TEXT,
     MANUAL_PAGE_STEP,
-    QUICK_FONT_SIZE
+    QUICK_FONT_SIZE,
+    READING_PROFILES
   };
 
   struct MenuItem {
@@ -60,7 +61,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   // fixed-capacity array avoids any heap allocation for the row list. Labels
   // are set once in the constructor (buildMenuRowItems()); buildScreen()
   // only refreshes rows whose values reflect live state.
-  static constexpr size_t MAX_MENU_ITEMS = 22;
+  static constexpr size_t MAX_MENU_ITEMS = 23;
   freeink::ui::ListItem menuRowItems[MAX_MENU_ITEMS]{};
   void buildMenuRowItems();
 

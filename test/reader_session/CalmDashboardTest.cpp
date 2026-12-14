@@ -51,3 +51,18 @@ TEST(OwnerUI, ManualPageStepBounded){
   EXPECT_EQ(queueManualStep(20,true,2),20);EXPECT_EQ(queueManualStep(10,false,1),5);
   EXPECT_EQ(queueManualStep(0,false,2),-10);EXPECT_EQ(queueManualStep(4,true,0),4);
 }
+
+#include "../../src/activities/reader/ReaderProfileModel.h"
+TEST(ReadingProfiles, BoundedSettingsAndDistinctPaths){
+  readerProfile::Profile p{"Sarabun",{28,2,100,2,0,10,2,1,0,2,0}};
+  EXPECT_TRUE(p.valid());p.values[9]=4;EXPECT_FALSE(p.valid());p.values[9]=0;p.values[5]=255;EXPECT_FALSE(p.valid());
+  EXPECT_NE(readerProfile::key("book:/a.epub"),readerProfile::key("book:/b.epub"));
+  EXPECT_NE(readerProfile::key("book:slot:0"),readerProfile::key("slot:0"));
+}
+
+#include "../../src/activities/home/BibleNavigationModel.h"
+TEST(BibleNavigation, ValidatesBookAndNonContiguousVerseAnchors){
+  bibleNav::Book b;EXPECT_TRUE(bibleNav::book("OT|GEN|ปฐมกาล",b));EXPECT_TRUE(b.old);EXPECT_FALSE(bibleNav::book("NT|../|Bad",b));
+  bibleNav::Chapter c;ASSERT_TRUE(bibleNav::chapter("3|42|1,3,16",c));EXPECT_EQ(c.spine,42);EXPECT_EQ(c.verses[2],16);
+  EXPECT_FALSE(bibleNav::chapter("1|0|1,1",c));EXPECT_FALSE(bibleNav::chapter("1|0|2,",c));EXPECT_FALSE(bibleNav::chapter("1|9999|1",c));
+}
