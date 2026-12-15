@@ -1,4 +1,5 @@
 #include "CalmDashboardActivity.h"
+#include "PersonalMenuModel.h"
 #include <I18n.h>
 #include <algorithm>
 #include "CrossPointSettings.h"
@@ -11,7 +12,7 @@
 #include <Memory.h>
 
 namespace {
-constexpr int count=23;
+constexpr int count=static_cast<int>(personalMenu::order.size());
 constexpr int sleepCount=static_cast<int>(personal::SleepStyle::Count),verseCount=static_cast<int>(personal::VerseStyle::Count),studioCount=sleepCount+verseCount;
 const char* studioName(int n){return n<sleepCount?smartSleep::sleepStyleName(static_cast<personal::SleepStyle>(n)):smartSleep::verseStyleName(static_cast<personal::VerseStyle>(n-sleepCount));}
 using Style=calmDashboard::CarouselStyle;
@@ -38,7 +39,18 @@ const char* presetName(int p){
 void CalmDashboardActivity::onEnter(){
   Activity::onEnter();prefs_=smartSleep::loadPreferences();
   for(int i=0;i<4;++i)if(prefs_.mask==calmDashboard::presets[i])preset_=i;
+  if(entry_==Entry::Content)openContentPicker();
+  else if(entry_==Entry::Screensavers)openStudioPicker();
+  else if(entry_==Entry::Themes){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;}
   requestUpdate();
+}
+void CalmDashboardActivity::openContentPicker(){
+  contentIndex_=static_cast<int>(prefs_.contentPack);contentPicker_=true;failed_=false;
+  for(int i=0;i<static_cast<int>(personal::Pack::Count);++i)contentStatus_[i]=personal::packStatus(static_cast<personal::Pack>(i));
+}
+void CalmDashboardActivity::openStudioPicker(){
+  studio_=true;studioPreview_=false;
+  studioIndex_=SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE?sleepCount+static_cast<int>(prefs_.verseStyle):static_cast<int>(prefs_.sleepStyle);
 }
 void CalmDashboardActivity::applyPack(){
   auto candidate=prefs_;const auto& p=packs[pack_];
@@ -50,31 +62,32 @@ void CalmDashboardActivity::applyPack(){
     SETTINGS.uiTheme=p.system;
     if(p.style>=0&&SETTINGS.slideSwitchAction!=CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)SETTINGS.screenInverted=p.dark;
     SETTINGS.saveToFile();UITheme::getInstance().reload();packPicker_=false;packPreview_=false;
+    if(entry_==Entry::Themes){finish();return;}
   }
   requestUpdate();
 }
 void CalmDashboardActivity::change(){
-  if(selected_==21){if(auto a=makeUniqueNoThrow<PublicReadyActivity>(renderer,mappedInput))startActivityForResult(std::move(a),[this](const ActivityResult&){prefs_=smartSleep::loadPreferences();requestUpdate();});return;}
-  if(selected_==12){preview_=true;requestUpdate();return;}
-  if(selected_==19){studio_=true;studioPreview_=false;studioIndex_=SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE?sleepCount+static_cast<int>(prefs_.verseStyle):static_cast<int>(prefs_.sleepStyle);requestUpdate();return;}
+  const int action=personalMenu::action(selected_);if(action<0)return;
+  if(action==21){if(auto a=makeUniqueNoThrow<PublicReadyActivity>(renderer,mappedInput))startActivityForResult(std::move(a),[this](const ActivityResult&){prefs_=smartSleep::loadPreferences();requestUpdate();});return;}
+  if(action==12){preview_=true;requestUpdate();return;}
+  if(action==19){openStudioPicker();requestUpdate();return;}
   auto candidate=prefs_;
-  if(selected_==0){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;requestUpdate();return;}
-  if(selected_==22)candidate.today=!candidate.today;
-  else if(selected_==20)candidate.shuffleSleep=!candidate.shuffleSleep;
-  else if(selected_==17){
-    contentIndex_=static_cast<int>(prefs_.contentPack);contentPicker_=true;failed_=false;
-    for(int i=0;i<static_cast<int>(personal::Pack::Count);++i)contentStatus_[i]=personal::packStatus(static_cast<personal::Pack>(i));
+  if(action==0){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;requestUpdate();return;}
+  if(action==22)candidate.today=!candidate.today;
+  else if(action==20)candidate.shuffleSleep=!candidate.shuffleSleep;
+  else if(action==17){
+    openContentPicker();
     requestUpdate();return;
   }
-  else if(selected_==18)candidate.games=!candidate.games;
-  else if(selected_==16)candidate.carousel=!candidate.carousel;
-  else if(selected_==15){preset_=(preset_+1)%4;candidate.mask=calmDashboard::presets[preset_];}
-  else if(selected_<=8)candidate.toggle(uint16_t(1u<<(selected_-1)));
-  else if(selected_==9)candidate.dark=!candidate.dark;
-  else if(selected_==10)candidate.buddhist=!candidate.buddhist;
-  else if(selected_==11)candidate.home=!candidate.home;
-  else if(selected_==13)candidate.toggle(calmDashboard::Cover);
-  else if(selected_==14)candidate.menuTheme=static_cast<calmDashboard::MenuTheme>((static_cast<unsigned>(candidate.menuTheme)+1)%4);
+  else if(action==18)candidate.games=!candidate.games;
+  else if(action==16)candidate.carousel=!candidate.carousel;
+  else if(action==15){preset_=(preset_+1)%4;candidate.mask=calmDashboard::presets[preset_];}
+  else if(action<=8)candidate.toggle(uint16_t(1u<<(action-1)));
+  else if(action==9)candidate.dark=!candidate.dark;
+  else if(action==10)candidate.buddhist=!candidate.buddhist;
+  else if(action==11)candidate.home=!candidate.home;
+  else if(action==13)candidate.toggle(calmDashboard::Cover);
+  else if(action==14)candidate.menuTheme=static_cast<calmDashboard::MenuTheme>((static_cast<unsigned>(candidate.menuTheme)+1)%4);
   failed_=!smartSleep::savePreferences(candidate);
   if(!failed_)prefs_=candidate;
   requestUpdate();
@@ -83,7 +96,7 @@ void CalmDashboardActivity::loop(){
   using B=MappedInputManager::Button;
   if(contentPicker_){
     constexpr int n=static_cast<int>(personal::Pack::Count);
-    if(mappedInput.wasReleased(B::Back)){contentPicker_=false;requestUpdate();return;}
+    if(mappedInput.wasReleased(B::Back)){if(entry_==Entry::Content){finish();return;}contentPicker_=false;requestUpdate();return;}
     if(mappedInput.wasReleased(B::Confirm)){applyContentPack();return;}
     if(mappedInput.wasReleased(B::NavPrevious))contentIndex_=(contentIndex_+n-1)%n;
     else if(mappedInput.wasReleased(B::NavNext))contentIndex_=(contentIndex_+1)%n;
@@ -91,7 +104,7 @@ void CalmDashboardActivity::loop(){
     requestUpdate();return;
   }
   if(studio_){
-    if(mappedInput.wasReleased(B::Back)){if(studioPreview_)studioPreview_=false;else studio_=false;requestUpdate();return;}
+    if(mappedInput.wasReleased(B::Back)){if(studioPreview_)studioPreview_=false;else if(entry_==Entry::Screensavers){finish();return;}else studio_=false;requestUpdate();return;}
     if(mappedInput.wasReleased(B::Confirm)){if(studioPreview_)applyStudio();else{studioPreview_=true;requestUpdate();}return;}
     if(mappedInput.wasReleased(B::NavPrevious))studioIndex_=(studioIndex_+studioCount-1)%studioCount;
     else if(mappedInput.wasReleased(B::NavNext))studioIndex_=(studioIndex_+1)%studioCount;
@@ -107,7 +120,7 @@ void CalmDashboardActivity::loop(){
     requestUpdate();return;
   }
   if(packPicker_){
-    if(mappedInput.wasReleased(B::Back)){packPicker_=false;requestUpdate();return;}
+    if(mappedInput.wasReleased(B::Back)){if(entry_==Entry::Themes){finish();return;}packPicker_=false;requestUpdate();return;}
     if(mappedInput.wasReleased(B::Confirm)){packPreview_=true;requestUpdate();return;}
     if(mappedInput.wasReleased(B::NavPrevious))pack_=(pack_+packCount-1)%packCount;
     else if(mappedInput.wasReleased(B::NavNext))pack_=(pack_+1)%packCount;
@@ -152,18 +165,19 @@ void CalmDashboardActivity::render(RenderLock&&){
   const int rows=std::max(1,(bottom-top)/rh),first=std::max(0,std::min(selected_-rows/2,count-rows));
   auto yes=[](bool v){return v?tr(STR_ENABLED):tr(STR_DISABLED);};
   for(int i=first;i<count&&i<first+rows;++i){
-    std::string text=labels[i];
-    if(i==22){text+=": ";text+=yes(prefs_.today);}
-    else if(i==20){text+=": ";text+=yes(prefs_.shuffleSleep);}
-    else if(i==19){text+=": ";text+=SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE?smartSleep::verseStyleName(prefs_.verseStyle):smartSleep::sleepStyleName(prefs_.sleepStyle);}
-    else if(i==17){text+=": ";text+=personal::packName(prefs_.contentPack);}
-    else if(i==18){text+=": ";text+=yes(prefs_.games);}
-    else if(i==16){text+=": ";text+=yes(prefs_.carousel);}
-    else if(i==15){text+=": ";text+=prefs_.mask==calmDashboard::presets[preset_]?presetName(preset_):tr(STR_CALM_CUSTOM);}
-    else if(i>=1&&i<=8){text+=": ";text+=yes(prefs_.has(1u<<(i-1)));}
-    else if(i>=9&&i<=11){text+=": ";text+=i==9?yes(prefs_.dark):i==10?(prefs_.buddhist?"BE":"CE"):yes(prefs_.home);}
-    else if(i==13){text+=": ";text+=yes(prefs_.has(calmDashboard::Cover));}
-    else if(i==14){const char* names[]={tr(STR_CALM_SYSTEM),tr(STR_CALM_MINIMAL),tr(STR_CALM_CARDS),tr(STR_CALM_COVER_FOCUS)};text+=": ";text+=names[static_cast<unsigned>(prefs_.menuTheme)];}
+    const int action=personalMenu::action(i);
+    std::string text=labels[action];
+    if(action==22){text+=": ";text+=yes(prefs_.today);}
+    else if(action==20){text+=": ";text+=yes(prefs_.shuffleSleep);}
+    else if(action==19){text+=": ";text+=SETTINGS.sleepScreen==CrossPointSettings::DAILY_SCRIPTURE?smartSleep::verseStyleName(prefs_.verseStyle):smartSleep::sleepStyleName(prefs_.sleepStyle);}
+    else if(action==17){text+=": ";text+=personal::packName(prefs_.contentPack);}
+    else if(action==18){text+=": ";text+=yes(prefs_.games);}
+    else if(action==16){text+=": ";text+=yes(prefs_.carousel);}
+    else if(action==15){text+=": ";text+=prefs_.mask==calmDashboard::presets[preset_]?presetName(preset_):tr(STR_CALM_CUSTOM);}
+    else if(action>=1&&action<=8){text+=": ";text+=yes(prefs_.has(1u<<(action-1)));}
+    else if(action>=9&&action<=11){text+=": ";text+=action==9?yes(prefs_.dark):action==10?(prefs_.buddhist?"BE":"CE"):yes(prefs_.home);}
+    else if(action==13){text+=": ";text+=yes(prefs_.has(calmDashboard::Cover));}
+    else if(action==14){const char* names[]={tr(STR_CALM_SYSTEM),tr(STR_CALM_MINIMAL),tr(STR_CALM_CARDS),tr(STR_CALM_COVER_FOCUS)};text+=": ";text+=names[static_cast<unsigned>(prefs_.menuTheme)];}
     const int y=top+(i-first)*rh;const bool active=i==selected_;
     if(active)renderer.fillRect(area.x+6,y,area.width-12,rh-3,true);
     UITheme::drawCenteredWrappedText(renderer,Rect{area.x+10,y,area.width-20,rh-3},UI_10_FONT_ID,text.c_str(),1,!active);
@@ -235,6 +249,7 @@ void CalmDashboardActivity::applyStudio(){
     prefs_=candidate;
     SETTINGS.sleepScreen=studioIndex_<sleepCount?CrossPointSettings::SMART_DASHBOARD:CrossPointSettings::DAILY_SCRIPTURE;
     SETTINGS.saveToFile();studio_=studioPreview_=false;
+    if(entry_==Entry::Screensavers){finish();return;}
   }
   requestUpdate();
 }
@@ -276,6 +291,7 @@ void CalmDashboardActivity::applyContentPack(){
       SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;SETTINGS.saveToFile();
     }
     contentPicker_=false;
+    if(entry_==Entry::Content){finish();return;}
   }
   requestUpdate();
 }

@@ -1,9 +1,12 @@
+#include "../src/activities/settings/PersonalMenuModel.h"
 #include "../src/activities/settings/PublicReadyModel.h"
 #include "../src/activities/home/PocketCarouselModel.h"
 #include <cassert>
 #include "../src/activities/home/PersonalModel.h"
 int main(){
   using namespace pocketCarousel;
+  bool seen[23]{};for(int a:personalMenu::order){assert(a>=0&&a<23&&!seen[a]);seen[a]=true;}
+  assert(personalMenu::action(0)==0&&personalMenu::action(1)==19&&personalMenu::action(2)==17&&personalMenu::action(-1)==-1&&personalMenu::action(23)==-1);
   State s;assert(s.page==Books&&s.row(4)==0);
   s.stepRow(1,4);s.stepPage(1);assert(s.page==Bible&&s.row(7)==0);
   s.stepPage(-1);assert(s.page==Books&&s.row(4)==1);

@@ -40,3 +40,6 @@ Record build SHA, SD type, device, UI language, pass/fail and evidence. Do not m
 - No known release-blocking bugs; check source licences before redistribution.
 
 Stable V1.0 is a separate explicit decision after recorded hardware acceptance. Optional untranslated/unavailable corpus packs are clearly labelled; do not promise complete religious data.
+
+## V1 usability polish
+Tools prioritizes Content packs, Screensaver Studio, Themes, Transfer and Settings. Each of the first three opens its picker directly; apply/back returns to the caller. Daily has Change content pack; switching off Daily returns to Tools. Pali library opens its actual SD folder, as does missing Quran EPUB fallback when the library exists. Calendar/forecast/stats shortcuts return directly instead of the intermediary companion menu. All 23 Calm options remain, reordered by frequency; carousel footer is one line shorter and most non-book menus use simpler list rows. No new corpus or SD format changes. UI acceptance on X3 pending. Complete RC78 remains the previous verified bundle until a new firmware is validated.

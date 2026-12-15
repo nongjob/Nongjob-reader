@@ -29,7 +29,7 @@ class PocketCompanionActivity final : public Activity {
   void recordWin(int);
  public:
   // 0 = all, 1 = calendar, 2 = weather, 3 = reading stats, 4 = games.
-  PocketCompanionActivity(GfxRenderer& r,MappedInputManager& i,int initial=0):Activity("PocketCompanion",r,i),gamesOnly_(initial==4),initial_(initial),direct_(initial>=5){}
+  PocketCompanionActivity(GfxRenderer& r,MappedInputManager& i,int initial=0):Activity("PocketCompanion",r,i),gamesOnly_(initial==4),initial_(initial),direct_(initial>=1&&initial!=4){}
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
