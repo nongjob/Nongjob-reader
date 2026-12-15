@@ -36,18 +36,35 @@ struct State {
   int row(int count)const{return std::clamp(chooser?chooseSelected:quick?quickSelected:selected[page],0,std::max(0,count-1));}
   void back(){if(chooser)chooser=false;else if(quick)quick=false;else{page=Books;selected[Books]=0;}}
 };
-// Cover-first layout with bounded geometry. Metadata and the one action are
+// Cover-first layout with bounded geometry. Metadata and the two actions are
 // reserved before allocating cover space, so no title or button is pushed off.
 struct CoverLayout {
   int coverHeight=0,coverWidth=0,gap=0;
   static constexpr CoverLayout make(int width,int available,int body,int small,int actionHeight){
     if(width<=24||available<=0||body<=0||small<=0)return {};
     const int gap=8;
-    const int reserve=3*small+2*body+actionHeight+6*gap;
-    const int h=std::min({400,std::max(0,available-reserve),(width-24)*3/2});
+    const int reserve=2*small+2*body+2*actionHeight+4*gap;
+    const int h=std::min({480,std::max(0,available-reserve),(width-24)*3/2});
     return {h,h*2/3,gap};
   }
 };
+constexpr int recentCount(int n){return std::clamp(n,0,4);}
+constexpr int homeActions(bool current){return current?2:1;}
+constexpr int libraryActions(int n){return recentCount(n)+3;}
+struct ShelfLayout {
+  int columns=0,rows=0,coverHeight=0,cellWidth=0,cellHeight=0;
+  static constexpr ShelfLayout make(int width,int available,int n,int line,int actionHeight){
+    n=recentCount(n);
+    if(n==0||width<150||line<=0||actionHeight<=0)return {};
+    const int cols=2,rows=(n+cols-1)/cols,cw=(width-12)/cols;
+    const int h=std::min({176,(cw-12)*3/2,(available-3*actionHeight-10)/rows-line-12});
+    if(h<64)return {};
+    return {cols,rows,h,cw,h+line+12};
+  }
+};
+constexpr int bilingualLines(int available,int line,int rowHeight){
+  return line>0?std::max(0,(available-3*rowHeight-14)/(2*line)):0;
+}
 // Bounded viewport calculation: preserve at least one selectable row if
 // the viewport has room, and keep the selected item visible.
 struct Rows {

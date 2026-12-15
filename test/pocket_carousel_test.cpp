@@ -48,8 +48,18 @@ int main(){
   }
   for(int w:{240,480,528})for(int h=100;h<=800;h+=10){
     auto l=CoverLayout::make(w,h,24,18,40);assert(l.coverHeight>=0&&l.coverWidth<=w-24);
-    if(l.coverHeight>0)assert(l.coverHeight+3*18+2*24+40+6*l.gap<=h);
+    if(l.coverHeight>0)assert(l.coverHeight+2*18+2*24+2*40+4*l.gap<=h);
   }
+  assert(homeActions(true)==2&&homeActions(false)==1);
+  for(int n=0;n<=6;++n){
+    assert(libraryActions(n)==std::min(n,4)+3);
+    for(int w:{180,240,480,528})for(int h=100;h<=800;h+=10){
+      auto l=ShelfLayout::make(w,h,n,18,40);
+      if(l.columns){assert(l.rows==(std::min(n,4)+1)/2&&l.coverHeight>=64);
+        assert(l.rows*l.cellHeight+3*40+6<=h&&l.cellWidth*2+12<=w);}
+    }
+  }
+  for(int h=0;h<800;++h){int n=bilingualLines(h,24,40);assert(n==0||2*n*24+120+14<=h);}
   std::string_view id,label;assert(personal::parseIndex("card-01|The Fool",id,label)&&id=="card-01");
   assert(!personal::parseIndex("../bad|Bad",id,label)&&!personal::parseIndex("a|b|c",id,label));
   assert(personal::validUtf8("ภาษาไทย / العربية",false));

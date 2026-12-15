@@ -132,7 +132,7 @@ void BibleNavigationActivity::loop(){
     }else if(stage_==1){chapter_=selected_;stage_=2;selected_=0;}
     else{
       if(!loadVerse(selected_)){error_=true;requestUpdate();return;}
-      stage_=3;language_=I18N.getLanguage()==Language::TH?0:1;
+      stage_=3;language_=2;
     }
     error_=false;requestUpdate();return;
   }

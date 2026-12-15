@@ -317,7 +317,7 @@ void HomeActivity::onEnter() {
   carousel_=prefs.carousel&&!BoardConfig::hasTouch()&&renderer.getScreenWidth()<renderer.getScreenHeight();
   if(carousel_){
     contentPack_=prefs.contentPack;dualEra_=prefs.dualEra;carouselState_.personal=true;carouselState_.daily=contentPack_!=personal::Pack::None;carouselState_.games=prefs.games;carouselState_.today=prefs.today;
-    loadRecentBooks(6);hasContinueReading=!recentBooks.empty();
+    loadRecentBooks(4);hasContinueReading=!recentBooks.empty();
     if(hasContinueReading){continueReadingProgress=loadBookProgress(recentBooks.front().path);resolveGridCoverPaths();}
     if(initialMenuItem==HomeMenuItem::DAILY_VERSE&&carouselState_.daily)carouselState_.page=pocketCarousel::Bible;
     else if(initialMenuItem==HomeMenuItem::LIBRARY||initialMenuItem==HomeMenuItem::FILE_BROWSER)carouselState_.page=pocketCarousel::LibraryPage;

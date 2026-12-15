@@ -30,7 +30,7 @@ class HomeActivity final : public Activity {
     return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
   }
   smartSleep::HomeSnapshot homeWidgets_;
-  bool carousel_=false,verseReady_=false,forceCarouselRefresh_=false;
+  bool carousel_=false,verseReady_=false,forceCarouselRefresh_=false,largeCoverReady_=false,shelfCoversReady_=false;
   calmDashboard::CarouselStyle carouselStyle_=calmDashboard::CarouselStyle::Soft;
   pocketCarousel::State carouselState_;
   DailyVerseSource carouselVerse_;
@@ -42,6 +42,7 @@ class HomeActivity final : public Activity {
   void updateCarouselWeather();
   void loopCarousel();
   void renderCarousel();
+  bool drawCarouselCover(const RecentBook& book,int x,int y,int width,int height,bool large);
   int carouselCount()const;
   const char* carouselLabel(int row)const;
   void activateCarousel(int row);
