@@ -1,3 +1,9 @@
+# Nongjob OS — Public Preview
+
+> **Testing Xteink X3?** Start with the [Thai / English Public Preview guide](docs/public-preview/PUBLIC-PREVIEW.md), [releases](https://github.com/nongjob/Nongjob-reader/releases) and [verified RC93 CI evaluation run](https://github.com/nongjob/Nongjob-reader/actions/runs/49525452642). Early test firmware, not Stable; back up your SD card. Nongjob OS is an independent community fork. The original upstream README and attribution follow.
+
+---
+
 # CrossPoint Reader
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)
