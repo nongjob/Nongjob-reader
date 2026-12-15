@@ -3,10 +3,22 @@
 #include "../src/activities/settings/PublicReadyModel.h"
 #include "../src/activities/home/PocketCarouselModel.h"
 #include <cassert>
+#include "../src/nongjob/ui/ShellLayout.h"
 #include "../src/activities/home/DailyVerseModel.h"
 #include "../src/activities/home/PersonalModel.h"
 int main(){
   using namespace pocketCarousel;
+  // Native shell geometry is independent of the selected legacy UI theme.
+  for(int w:{480,528})for(int h:{720,792,800})for(int line:{14,18,24})
+    for(bool hints:{false,true})for(bool inverted:{false,true}){
+      const auto f=nongjob::ui::makeLayout(w,h,8,10,12,10,line,line+6,hints,inverted);
+      assert(f.safe.x==10&&f.safe.width==w-20);
+      assert(f.safe.y==8+(inverted?f.hintHeight:0));
+      assert(f.safe.height==h-20-f.hintHeight);
+      assert(f.top>f.safe.y&&f.top<f.bottom&&f.bottom<f.footer);
+      assert(f.footer+line<=f.safe.y+f.safe.height);
+      assert(f.hintHeight==(hints?std::max(32,line+12):0));
+    }
   using dailyVerse::Mode;
   assert(dailyVerse::next(Mode::Daily)==Mode::Sleep&&dailyVerse::next(Mode::Sleep)==Mode::Fixed&&dailyVerse::next(Mode::Fixed)==Mode::Daily);
   assert(dailyVerse::mode(99)==Mode::Daily);

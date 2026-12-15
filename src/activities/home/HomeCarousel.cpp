@@ -1,4 +1,5 @@
 #include "HomeActivity.h"
+#include "nongjob/ui/ShellChrome.h"
 #include "PocketCompanionActivity.h"
 #include "PocketModels.h"
 #include "PersonalContentActivity.h"
@@ -260,25 +261,24 @@ void HomeActivity::renderCarousel(){
   using namespace pocketCarousel;
   using Icon=companionMenu::Icon;
   renderer.clearScreen();
-  const auto& m=UITheme::getInstance().getMetrics();
-  const auto safe=UITheme::getInstance().getScreenSafeArea(renderer,true);
+  const auto frame=nongjob::ui::layout(renderer);
+  const auto safe=frame.safe;
   const int x=safe.x+12,width=safe.width-24,small=renderer.getLineHeight(UI_10_FONT_ID),lh=renderer.getLineHeight(UI_12_FONT_ID);
-  const int footer=safe.y+safe.height-small-8;
-  const int top=safe.y+m.topPadding+m.headerHeight+6,bottom=footer-small-18;
+  const int footer=frame.footer;
+  const int top=frame.top,bottom=frame.bottom;
   int y=top;
   const int count=carouselCount(),sel=carouselState_.row(count);
   const auto p=carouselState_.page;
   const bool chooser=carouselState_.chooser;
   const bool quick=carouselState_.quick||chooser;
   using Style=calmDashboard::CarouselStyle;
-  const bool unified=SETTINGS.uiTheme==CrossPointSettings::NONGJOB;
-  const bool soft=!unified&&carouselStyle_==Style::Soft,pixel=carouselStyle_==Style::Pixel,inkStyle=carouselStyle_==Style::Ink;
+  const bool soft=carouselStyle_==Style::Soft,pixel=carouselStyle_==Style::Pixel,inkStyle=carouselStyle_==Style::Ink;
   const bool editorial=carouselStyle_==Style::Editorial;
   const bool cards=false;
-  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),chooser?local("เลือกหน้า","Jump to page"):quick?local("ตั้งค่าด่วน","Quick settings"):p==Bible?personal::packName(contentPack_):title(p),nullptr,false);
+  nongjob::ui::header(renderer,frame,chooser?local("เลือกหน้า","Jump to page"):quick?local("ตั้งค่าด่วน","Quick settings"):p==Bible?personal::packName(contentPack_):title(p));
   auto centered=[&](const char* s,int font=UI_10_FONT_ID){
     const int h=renderer.getLineHeight(font);
-    if(y+h<=bottom)UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,h},font,s,1);
+    if(y+h<=bottom)nongjob::ui::centered(renderer,nongjob::ui::Box{x,y,width,h},font,s,1);
     y+=h+5;
   };
   const bool biblePage=!quick&&p==Bible&&contentPack_==personal::Pack::Bible;
@@ -346,7 +346,7 @@ void HomeActivity::renderCarousel(){
           renderer.drawRect(cx,yy+3,cw,shelf.coverHeight);companionMenu::icon(renderer,Icon::Book,cx+(cw-32)/2,yy+3+(shelf.coverHeight-32)/2);
         }
         const auto& label=book.title.empty()?book.path:book.title;
-        UITheme::drawCenteredWrappedText(renderer,Rect{xx+4,yy+shelf.coverHeight+6,shelf.cellWidth-8,small},UI_10_FONT_ID,label.c_str(),1);
+        nongjob::ui::centered(renderer,nongjob::ui::Box{xx+4,yy+shelf.coverHeight+6,shelf.cellWidth-8,small},UI_10_FONT_ID,label.c_str(),1);
       }
       y+=shelf.rows*shelf.cellHeight+6;firstAction=n;
     }
@@ -407,12 +407,12 @@ void HomeActivity::renderCarousel(){
         const int gx=x+(width-7*cell)/2;
         const char* weekdays[]={"S","M","T","W","T","F","S"};
         const char* thdays[]={"อา","จ","อ","พ","พฤ","ศ","ส"};
-        for(int d=0;d<7;++d)UITheme::drawCenteredWrappedText(renderer,Rect{gx+d*cell,y,cell,cell},UI_10_FONT_ID,th?thdays[d]:weekdays[d],1);
+        for(int d=0;d<7;++d)nongjob::ui::centered(renderer,nongjob::ui::Box{gx+d*cell,y,cell,cell},UI_10_FONT_ID,th?thdays[d]:weekdays[d],1);
         y+=cell;std::array<personal::Lunar,31> dates;const bool have=personal::loadLunarMonth(today.tm_year+1900,today.tm_mon+1,dates);
         const int start=pocket::weekday(today.tm_year+1900,today.tm_mon+1,1),daysIn=pocket::daysInMonth(today.tm_year+1900,today.tm_mon+1);
         for(int d=1;d<=daysIn;++d){const int pos=start+d-1,xx=gx+pos%7*cell,yy=y+pos/7*cell;const bool active=d==today.tm_mday;
           if(active)renderer.fillRect(xx+1,yy+1,cell-2,cell-2,true);
-          snprintf(buf,sizeof(buf),"%d",d);UITheme::drawCenteredWrappedText(renderer,Rect{xx,yy,cell,cell},UI_10_FONT_ID,buf,1,!active);
+          snprintf(buf,sizeof(buf),"%d",d);nongjob::ui::centered(renderer,nongjob::ui::Box{xx,yy,cell,cell},UI_10_FONT_ID,buf,1,!active);
           if(have&&dates[d-1].holy)renderer.fillRect(xx+cell-4,yy+2,2,2,!active);
         }
         y+=((start+daysIn+6)/7)*cell+6;
@@ -502,12 +502,12 @@ void HomeActivity::renderCarousel(){
     dx+=dw+gap;
   }
   const auto pageLabel=std::to_string(carouselState_.pageIndex()+1)+"/"+std::to_string(total)+"  "+title(p);
-  UITheme::drawCenteredWrappedText(renderer,Rect{x,footer+1,width,small+3},UI_10_FONT_ID,pageLabel.c_str(),1);
+  nongjob::ui::centered(renderer,nongjob::ui::Box{x,footer+1,width,small+3},UI_10_FONT_ID,pageLabel.c_str(),1);
   const char* prev=!quick&&p==Books&&count==1?"":tr(STR_DIR_UP);
   const char* next=!quick&&p==Books&&count==1?"":tr(STR_DIR_DOWN);
   const bool swapped=mappedInput.isNavDirectionSwapped();
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),swapped?next:prev,swapped?prev:next);
-  GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
+  nongjob::ui::hints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer(forceCarouselRefresh_?HalDisplay::FULL_REFRESH:!firstRenderDone?HalDisplay::HALF_REFRESH:HalDisplay::FAST_REFRESH);forceCarouselRefresh_=false;firstRenderDone=true;
 }
 
@@ -528,19 +528,19 @@ void HomeActivity::loopBookOptions(){
   requestUpdate();
 }
 void HomeActivity::renderBookOptions(){
-  renderer.clearScreen();const auto a=UITheme::getInstance().getScreenSafeArea(renderer,true);const auto& m=UITheme::getInstance().getMetrics();
+  renderer.clearScreen();const auto frame=nongjob::ui::layout(renderer);const auto a=frame.safe;
   const int x=a.x+12,w=a.width-24,sm=renderer.getLineHeight(UI_10_FONT_ID),lh=renderer.getLineHeight(UI_12_FONT_ID),rh=std::max(40,lh+12);
-  int y=a.y+m.topPadding+m.headerHeight+8;const int end=a.y+a.height-sm-8;
-  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),local("หนังสือ","Book options"),nullptr,false);
+  int y=frame.top;const int end=frame.footer;
+  nongjob::ui::header(renderer,frame,local("หนังสือ","Book options"));
   if(bookOption_>=0&&bookOption_<static_cast<int>(recentBooks.size())){
     const auto& b=recentBooks[bookOption_];const int h=std::min(176,std::max(0,end-y-3*rh-3*lh-20));
     if(h>=64){const int cw=std::min(w,h*2/3);if(!drawCarouselCover(b,x+(w-cw)/2,y,cw,h,false))companionMenu::icon(renderer,companionMenu::Icon::Book,x+(w-32)/2,y+(h-32)/2);y+=h+8;}
-    UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,2*lh},UI_12_FONT_ID,b.title.empty()?b.path.c_str():b.title.c_str(),2);y+=2*lh+5;
-    UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,sm},UI_10_FONT_ID,b.author.c_str(),1);y+=sm+5;
+    nongjob::ui::centered(renderer,nongjob::ui::Box{x,y,w,2*lh},UI_12_FONT_ID,b.title.empty()?b.path.c_str():b.title.c_str(),2);y+=2*lh+5;
+    nongjob::ui::centered(renderer,nongjob::ui::Box{x,y,w,sm},UI_10_FONT_ID,b.author.c_str(),1);y+=sm+5;
     const char* labels[]={local("เปิดหนังสือ","Open book"),bookFavorite_?local("ลบรายการโปรด","Remove favorite"):local("เพิ่มรายการโปรด","Add favorite"),local("ดูรายการโปรด","View favorites")};
     const auto rows=pocketCarousel::Rows::make(end-y,3,bookOptionRow_,rh,rh);
     for(int i=rows.first;i<rows.first+rows.count;++i,y+=rows.height)companionMenu::textRow(renderer,x,y,w,rows.height,i==bookOptionRow_,labels[i]);
   }
-  if(bookOptionFailed_)UITheme::drawCenteredWrappedText(renderer,Rect{x,end,w,sm},UI_10_FONT_ID,tr(STR_POCKET_SAVE_ERROR),1);
-  const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
+  if(bookOptionFailed_)nongjob::ui::centered(renderer,nongjob::ui::Box{x,end,w,sm},UI_10_FONT_ID,tr(STR_POCKET_SAVE_ERROR),1);
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));nongjob::ui::hints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
 }

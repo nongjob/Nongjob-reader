@@ -1,0 +1,18 @@
+# Nongjob native shell — migration 1
+
+Baseline: Build Xteink X3 #92, commit 688319d2a7cefb77dc4e600b3ccb84084bdbfda8 (successful).
+Target: feature/pocket-companion; no change to develop.
+
+## Ownership
+- src/nongjob/ui/ShellLayout.h: physical-inset based geometry, independent of UITheme.
+- src/nongjob/ui/ShellChrome.h: native header, clock, battery, mapped physical key hints, centered text and cover-loading overlay.
+- HomeCarousel.cpp: existing carousel interaction model and screen bodies now render through native chrome, not GUI or UITheme instance.
+- HomeActivity: keeps existing lifetime, recent books, cover generation and legacy non-carousel fallback. The native carousel no longer retrieves legacy metrics on entry.
+
+The carousel style preference continues to control row appearance. The underlying UI theme still controls legacy screens; it no longer changes the carousel chrome or overrides the Soft style.
+
+## Boundaries / not yet migrated
+ActivityManager remains the render-lock, power, task and activity lifecycle host. PocketCarouselModel retains page ordering, selection and modal handling; MappedInputManager remains the physical input adapter. UITheme::getCoverThumbPath remains a static cache-path helper, not a theme renderer. CompanionMenuUi row/icon primitives and the SmartSleep calendar/weather renderer are still shared. Full library, full Bible, reader, tools/settings subactivities and sleep are not replaced in this migration. No content or persistent storage schema changes.
+
+## Verification
+Existing pocket carousel host test exercises native geometry, insets, portrait/inverted hint reservation alongside existing routes. Build Xteink X3 workflow runs it and enforces resource limits. Hardware checks still required: Thai and English header, key alignment/remapping, inversion, theme independence, book cover loading and all routes. Compare RAM/Flash against #92 and retain its verified artifact for rollback. Do not treat successful CI as hardware validation or completion of OS 2.0.

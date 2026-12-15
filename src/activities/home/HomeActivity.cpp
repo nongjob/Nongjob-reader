@@ -1,4 +1,5 @@
 #include "HomeActivity.h"
+#include "nongjob/ui/ShellChrome.h"
 
 #include <Bitmap.h>
 #include <BoardConfig.h>
@@ -183,6 +184,10 @@ void HomeActivity::loadGridCover(RecentBook& book, int height, bool& showingLoad
   const auto showLoadingOnce = [&] {
     if (showingLoading) return;
     showingLoading = true;
+    if (carousel_) {
+      nongjob::ui::loading(renderer, tr(STR_LOADING_POPUP));
+      return;
+    }
     popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
     GUI.fillPopupProgress(renderer, popupRect, 0);
   };
@@ -311,7 +316,6 @@ void HomeActivity::onEnter() {
   // from inside the Plugins screen (or users can sideload plugins manually).
   hasPlugins = SETTINGS.pluginsEnabled != 0;
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
   homeWidgets_={};
   const auto prefs=smartSleep::loadPreferences();homeWidgets_.theme=prefs.menuTheme;calendarBE_=prefs.buddhist;carouselStyle_=prefs.carouselStyle;
   carousel_=prefs.carousel&&!BoardConfig::hasTouch()&&renderer.getScreenWidth()<renderer.getScreenHeight();
@@ -324,6 +328,7 @@ void HomeActivity::onEnter() {
     else if(initialMenuItem==HomeMenuItem::SETTINGS_MENU||initialMenuItem==HomeMenuItem::FILE_TRANSFER||initialMenuItem==HomeMenuItem::PLUGINS||initialMenuItem==HomeMenuItem::OPDS_BROWSER)carouselState_.page=pocketCarousel::Tools;
     requestUpdate();return;
   }
+  const auto& metrics = UITheme::getInstance().getMetrics();
   if (UITheme::getInstance().hasCoverGridHome()&&!modernEnabled(renderer,false,homeWidgets_.theme)) {
     // Screen-lifetime interaction tables and component properties exceed the stack budget.
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
