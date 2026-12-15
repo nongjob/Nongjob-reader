@@ -28,7 +28,8 @@ constexpr Pack packs[]={
   {"Paper","Airy lists / reading focus",CrossPointSettings::LYRA,calmDashboard::MenuTheme::Minimal,1,false},
   {"Studio","Rounded cards / dashboard",CrossPointSettings::ROUNDEDRAFF,calmDashboard::MenuTheme::Cards,3,false},
   {"Bookshelf","Cover-first / reading focus",CrossPointSettings::LYRA,calmDashboard::MenuTheme::CoverFocus,1,false},
-  {"Midnight","Minimal / dark sleep screen",CrossPointSettings::LYRA,calmDashboard::MenuTheme::Minimal,0,true}
+  {"Midnight","Minimal / dark sleep screen",CrossPointSettings::LYRA,calmDashboard::MenuTheme::Minimal,0,true},
+  {"Nongjob","Unified E-ink / reader first",CrossPointSettings::NONGJOB,calmDashboard::MenuTheme::Minimal,1,false,0}
 };
 constexpr int packCount=sizeof(packs)/sizeof(packs[0]);
 const char* presetName(int p){
@@ -41,7 +42,7 @@ void CalmDashboardActivity::onEnter(){
   for(int i=0;i<4;++i)if(prefs_.mask==calmDashboard::presets[i])preset_=i;
   if(entry_==Entry::Content)openContentPicker();
   else if(entry_==Entry::Screensavers)openStudioPicker();
-  else if(entry_==Entry::Themes){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;}
+  else if(entry_==Entry::Themes){pack_=packCount-1;packPicker_=true;}
   requestUpdate();
 }
 void CalmDashboardActivity::openContentPicker(){
@@ -72,7 +73,7 @@ void CalmDashboardActivity::change(){
   if(action==12){preview_=true;requestUpdate();return;}
   if(action==19){openStudioPicker();requestUpdate();return;}
   auto candidate=prefs_;
-  if(action==0){pack_=static_cast<int>(prefs_.carouselStyle);packPicker_=true;requestUpdate();return;}
+  if(action==0){pack_=packCount-1;packPicker_=true;requestUpdate();return;}
   if(action==22)candidate.today=!candidate.today;
   else if(action==20)candidate.shuffleSleep=!candidate.shuffleSleep;
   else if(action==17){

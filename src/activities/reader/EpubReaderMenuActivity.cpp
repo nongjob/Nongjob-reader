@@ -66,9 +66,10 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   items.clear();
   items.reserve(MAX_MENU_ITEMS);
   items.push_back({MenuAction::QUICK_FONT_SIZE, StrId::STR_FONT_SIZE});
-  items.push_back({MenuAction::READING_PROFILES, StrId::STR_READING_PROFILES});
-  items.push_back({MenuAction::MANUAL_PAGE_STEP, StrId::STR_MANUAL_PAGE_STEP});
+  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});
   items.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
+  items.push_back({MenuAction::MANUAL_PAGE_STEP, StrId::STR_MANUAL_PAGE_STEP});
+  items.push_back({MenuAction::READING_PROFILES, StrId::STR_READING_PROFILES});
   items.push_back({MenuAction::SEARCH_TEXT, StrId::STR_BOOK_SEARCH});
   items.push_back({MenuAction::TRANSLATE, StrId::STR_DICT_TRANSLATE});
   if (hasFootnotes) {
@@ -108,7 +109,7 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
     items.push_back({MenuAction::SYNC, StrId::STR_SYNC_PROGRESS});
   }
   items.push_back({MenuAction::DELETE_CACHE, StrId::STR_DELETE_CACHE});
-  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});
+
 }
 
 void EpubReaderMenuActivity::toggleBluetooth() {

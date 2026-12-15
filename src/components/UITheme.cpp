@@ -18,6 +18,7 @@
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
+#include "components/themes/nongjob/NongjobTheme.h"
 
 UITheme UITheme::instance;
 
@@ -41,6 +42,12 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
   if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
 
   switch (type) {
+    case CrossPointSettings::UI_THEME::NONGJOB: {
+      auto theme=makeUniqueNoThrow<NongjobTheme>();
+      if(!theme){LOG_ERR("UI","OOM: Nongjob theme");return;}
+      currentTheme=std::move(theme);currentMetrics=&NongjobMetrics::values;
+      LOG_DBG("UI","Using Nongjob theme");break;
+    }
     case CrossPointSettings::UI_THEME::CLASSIC:
       LOG_DBG("UI", "Using Classic theme");
       currentTheme = std::make_unique<BaseTheme>();

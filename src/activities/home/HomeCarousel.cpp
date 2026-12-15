@@ -224,7 +224,8 @@ void HomeActivity::renderCarousel(){
   const bool chooser=carouselState_.chooser;
   const bool quick=carouselState_.quick||chooser;
   using Style=calmDashboard::CarouselStyle;
-  const bool soft=carouselStyle_==Style::Soft,pixel=carouselStyle_==Style::Pixel,inkStyle=carouselStyle_==Style::Ink;
+  const bool unified=SETTINGS.uiTheme==CrossPointSettings::NONGJOB;
+  const bool soft=!unified&&carouselStyle_==Style::Soft,pixel=carouselStyle_==Style::Pixel,inkStyle=carouselStyle_==Style::Ink;
   const bool editorial=carouselStyle_==Style::Editorial;
   const bool cards=(!quick&&p==Games)||((soft||pixel)&&!quick&&p==Books);
   const bool coverFocus=editorial||homeWidgets_.theme==calmDashboard::MenuTheme::CoverFocus;
@@ -423,9 +424,9 @@ void HomeActivity::renderCarousel(){
   for(int i=0;i<carouselState_.pageCount();++i){
     const int tabW=width/carouselState_.pageCount(),xx=x+i*tabW;
     const int pg=carouselState_.pageAt(i);const bool active=pg==p;
-    if(active){if(inkStyle||editorial)renderer.fillRect(xx+3,footer+small,tabW-6,2,true);else renderer.fillRect(xx+1,footer-1,tabW-2,small+2,true);}
+    if(active){if(unified||inkStyle||editorial)renderer.fillRect(xx+3,footer+small,tabW-6,2,true);else renderer.fillRect(xx+1,footer-1,tabW-2,small+2,true);}
     const auto label=renderer.truncatedText(UI_10_FONT_ID,tabs[pg],tabW-4);
-    UITheme::drawCenteredWrappedText(renderer,Rect{xx+1,footer-1,tabW-2,small+2},UI_10_FONT_ID,label.c_str(),1,!active||inkStyle||editorial);
+    UITheme::drawCenteredWrappedText(renderer,Rect{xx+1,footer-1,tabW-2,small+2},UI_10_FONT_ID,label.c_str(),1,!active||unified||inkStyle||editorial);
   }
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
