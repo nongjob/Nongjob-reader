@@ -47,6 +47,9 @@ class HomeActivity final : public Activity {
   void loopBookOptions();
   void loopCarousel();
   void renderCarousel();
+  enum class NativePageResult { Fallback, Pending, Drawn };
+  NativePageResult renderNativeBooksPage(int x,int y,int width,int height,int selected);
+  NativePageResult renderNativeLibraryPage(int x,int y,int width,int height,int selected);
   bool drawCarouselCover(const RecentBook& book,int x,int y,int width,int height,bool large);
   int carouselCount()const;
   const char* carouselLabel(int row)const;

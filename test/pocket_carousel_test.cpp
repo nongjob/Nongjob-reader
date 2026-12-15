@@ -4,10 +4,39 @@
 #include "../src/activities/home/PocketCarouselModel.h"
 #include <cassert>
 #include "../src/nongjob/ui/ShellLayout.h"
+#include "../src/nongjob/ui/ReaderPagesLayout.h"
 #include "../src/activities/home/DailyVerseModel.h"
 #include "../src/activities/home/PersonalModel.h"
 int main(){
   using namespace pocketCarousel;
+  for(int w:{160,240,480,528})for(int h=40;h<=800;h+=5)for(int small:{14,18,24}){
+    const int body=small+6;
+    for(bool current:{false,true}){
+      auto l=nongjob::ui::ReadingHomeLayout::make(w,h,small,body,current);
+      if(l.actionHeight){
+        assert(l.actionTop+(current?2:1)*l.actionHeight==h);
+        assert(l.coverHeight==0||l.coverHeight+6<=l.metaTop);
+        assert(l.coverWidth<=w);
+        if(current&&l.coverHeight)assert(l.metaTop+body+small+16<=l.actionTop);
+      }
+    }
+    for(int n=0;n<=4;++n){
+      auto l=nongjob::ui::BookshelfLayout::make(w,h,small,body,n);
+      if(l.actionHeight){
+        assert(l.actionTop+3*l.actionHeight==h);
+        if(n){
+          assert(l.count==n&&l.rows==(n+1)/2&&l.coverHeight>=64);
+          assert(l.gridTop+l.rows*l.cellHeight+6<=l.actionTop);
+          assert(l.coverHeight+small+10<=l.cellHeight);
+          assert(l.cellWidth*2+10<=w);
+        }
+      }
+    }
+  }
+  constexpr auto nativeHome=nongjob::ui::ReadingHomeLayout::make(480,650,18,24,true);
+  static_assert(nativeHome.coverHeight>=480);
+  constexpr auto nativeShelf=nongjob::ui::BookshelfLayout::make(480,650,18,24,4);
+  static_assert(nativeShelf.count==4&&nativeShelf.coverHeight>=200);
   // Native shell geometry is independent of the selected legacy UI theme.
   for(int w:{480,528})for(int h:{720,792,800})for(int line:{14,18,24})
     for(bool hints:{false,true})for(bool inverted:{false,true}){

@@ -244,7 +244,7 @@ void HomeActivity::loopCarousel(){
 bool HomeActivity::drawCarouselCover(const RecentBook& book,int x,int y,int width,int height,bool large){
   if(book.coverBmpPath.empty()||width<=0||height<=0)return false;
   const int bigSizes[]={coverTone::detailedThumbHeight,480,400,226,176,120};
-  const int smallSizes[]={176,226,120,coverTone::detailedThumbHeight,400,480};
+  const int smallSizes[]={226,176,120,coverTone::detailedThumbHeight,400,480};
   for(int i=0;i<6;++i){
     const int size=large?bigSizes[i]:smallSizes[i];
     HalFile f;const auto path=UITheme::getCoverThumbPath(book.coverBmpPath,size);
@@ -287,69 +287,12 @@ void HomeActivity::renderCarousel(){
     renderer.drawLine(x,y,x+width,y,2,true);y+=9;
   }
   int firstAction=0;
-  if(!quick&&p==Books&&!recentBooks.empty()){
-    auto& book=recentBooks.front();
-    const auto layout=CoverLayout::make(width,bottom-y,lh,small,minRow);
-    if(layout.coverHeight>=70){
-      const int h=layout.coverHeight,cw=layout.coverWidth,cx=x+(width-cw)/2;
-      if(!largeCoverReady_){
-        bool loading=false;Rect popup{};
-        const auto oldPath=book.coverBmpPath;
-        loadGridCover(book,coverTone::detailedThumbHeight,loading,popup);
-        if(book.coverBmpPath.empty())book.coverBmpPath=oldPath;
-        largeCoverReady_=true;
-        if(loading){requestUpdate();return;}
-      }
-      if(!drawCarouselCover(book,cx,y,cw,h,true)){
-        renderer.drawRect(cx,y,cw,h);companionMenu::icon(renderer,Icon::Book,cx+(cw-32)/2,y+(h-32)/2);
-      }
-      y+=h+8;
-    }
-    const auto& bookTitle=book.title.empty()?book.path:book.title;
-    for(const auto& line:renderer.wrappedText(UI_12_FONT_ID,bookTitle.c_str(),width,2))centered(line.c_str(),UI_12_FONT_ID);
-    if(!book.author.empty())centered(renderer.truncatedText(UI_10_FONT_ID,book.author.c_str(),width).c_str());
-    if(continueReadingProgress>=0&&bottom-y>=count*minRow+small+12){
-      const int progress=std::clamp(continueReadingProgress,0,100),bar=width-100;
-      if(bar>0){renderer.drawRect(x+12,y+4,bar,5);if(progress>0)renderer.fillRect(x+13,y+5,(bar-2)*progress/100,3,true);
-        const auto text=std::to_string(progress)+"%";renderer.drawText(UI_10_FONT_ID,x+bar+22,y,text.c_str());y+=small+5;}
-    }
-    y=std::max(top,bottom-2*minRow);
-  }else if(!quick&&p==Books){
-    if(bottom-y>minRow+90){
-      companionMenu::icon(renderer,Icon::Book,x+(width-32)/2,y+12);y+=54;
-      centered(local("ยังไม่มีหนังสือที่กำลังอ่าน","No current book"),UI_12_FONT_ID);
-    }
-    y=std::max(y,bottom-minRow);
-  }else if(!quick&&p==LibraryPage){
-    const int n=recentCount(static_cast<int>(recentBooks.size()));
-    if(n>0&&bottom-y>small+5)centered(local("อ่านล่าสุด","RECENTLY READ"));
-    const auto shelf=ShelfLayout::make(width,bottom-y,n,small,minRow);
-    if(shelf.columns>0){
-      if(!shelfCoversReady_){
-        bool loading=false;Rect popup{};
-        for(int i=0;i<n;++i){
-          auto& book=recentBooks[i];const auto oldPath=book.coverBmpPath;
-          // Reuse a large existing cover for the first book when available.
-          if(!oldPath.empty()&&(Storage.exists(UITheme::getCoverThumbPath(oldPath,coverTone::detailedThumbHeight).c_str())||Storage.exists(UITheme::getCoverThumbPath(oldPath,480).c_str())))continue;
-          loadGridCover(book,176,loading,popup);
-          if(book.coverBmpPath.empty())book.coverBmpPath=oldPath;
-        }
-        shelfCoversReady_=true;
-        if(loading){requestUpdate();return;}
-      }
-      for(int i=0;i<n;++i){
-        const int xx=x+(i%2)*(shelf.cellWidth+12),yy=y+(i/2)*shelf.cellHeight;
-        const auto& book=recentBooks[i];
-        const int cw=std::min(shelf.cellWidth-12,shelf.coverHeight*2/3),cx=xx+(shelf.cellWidth-cw)/2;
-        if(i==sel)renderer.drawRoundedRect(xx,yy,shelf.cellWidth,shelf.cellHeight-2,2,4,true);
-        if(!drawCarouselCover(book,cx,yy+3,cw,shelf.coverHeight,false)){
-          renderer.drawRect(cx,yy+3,cw,shelf.coverHeight);companionMenu::icon(renderer,Icon::Book,cx+(cw-32)/2,yy+3+(shelf.coverHeight-32)/2);
-        }
-        const auto& label=book.title.empty()?book.path:book.title;
-        nongjob::ui::centered(renderer,nongjob::ui::Box{xx+4,yy+shelf.coverHeight+6,shelf.cellWidth-8,small},UI_10_FONT_ID,label.c_str(),1);
-      }
-      y+=shelf.rows*shelf.cellHeight+6;firstAction=n;
-    }
+  if(!quick&&(p==Books||p==LibraryPage)){
+    const auto result=p==Books?renderNativeBooksPage(x,y,width,bottom-y,sel):
+                              renderNativeLibraryPage(x,y,width,bottom-y,sel);
+    if(result==NativePageResult::Pending)return;
+    if(result==NativePageResult::Drawn){firstAction=count;y=bottom;}
+    // On unusually small viewports, retain a navigable text list.
   }else if(!quick&&p==Bible&&contentPack_!=personal::Pack::Bible){
     if(bottom-y>count*minRow+3*lh+48){
       centered(personal::packName(contentPack_),UI_12_FONT_ID);
