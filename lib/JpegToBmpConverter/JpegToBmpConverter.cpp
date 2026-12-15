@@ -374,3 +374,7 @@ bool JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(HalFile& jpegFile, Prin
                                                          int targetMaxHeight) {
   return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true);
 }
+
+bool JpegToBmpConverter::jpegFileToCoverBmp(HalFile& file,Print& output,int width,int height){
+  return jpegFileToBmpStreamInternal(file,output,width,height,false,false,true);
+}

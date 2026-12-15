@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Bitmap.h>
+#include <CoverTone.h>
 #include "RecentBooksStore.h"
 #include "util/BookProgress.h"
 #include <ArduinoJson.h>
@@ -616,14 +617,14 @@ void drawDaily(GfxRenderer& renderer,const calmDashboard::Preferences& p,bool sc
   else if(p.has(calmDashboard::Battery)){uint16_t battery=0;if(powerManager.readBatteryPercentage(battery)){snprintf(buf,sizeof(buf),"%u%%",static_cast<unsigned>(battery));f.center(f.y+f.h-f.line-2,buf);}}
   f.finish(dark);
 }
-bool studioBitmap(GfxRenderer& r,const std::string& path,int x,int y,int w,int h){
+bool studioBitmap(GfxRenderer& r,const std::string& path,int x,int y,int w,int h,bool bookCover=false){
   if(w<16||h<16||path.empty())return false;
   HalFile file;if(!Storage.openFileForRead("STUDIO",path.c_str(),file))return false;
   Bitmap bm(file);bool ok=false;
   if(file.size()<=2*1024*1024&&bm.parseHeaders()==BmpReaderError::Ok&&bm.getWidth()>0&&bm.getHeight()>0&&bm.getWidth()<=1024&&bm.getHeight()<=1024){
     const float scale=std::min({1.0f,float(w)/bm.getWidth(),float(h)/bm.getHeight()});
     const int bw=std::max(1,int(bm.getWidth()*scale)),bh=std::max(1,int(bm.getHeight()*scale));
-    ok=r.drawBitmap(bm,x+(w-bw)/2,y+(h-bh)/2,w,h);
+    ok=bookCover?r.drawBookCover(bm,x,y,w,h):r.drawBitmap(bm,x+(w-bw)/2,y+(h-bh)/2,w,h);
   }
   file.close();return ok;
 }
@@ -678,7 +679,7 @@ void renderStudio(GfxRenderer& renderer,calmDashboard::Preferences p,bool previe
     case S::Typography:f.center(cy-2*f.body-12,loc("อ่าน","READ."),UI_12_FONT_ID);f.center(cy-f.body/2,loc("พัก","REST."),UI_12_FONT_ID);f.center(cy+f.body+12,loc("เริ่มใหม่","REPEAT."),UI_12_FONT_ID);break;
     case S::Cover:{
       const auto& books=RECENT_BOOKS.getBooks();bool drawn=false;
-      if(!books.empty()){const auto& book=books.front();for(int size:{480,400,226,176,120})if(!book.coverBmpPath.empty()&&studioBitmap(renderer,UITheme::getCoverThumbPath(book.coverBmpPath,size),f.x+8,top,f.w-16,low-top-f.body-8)){drawn=true;break;}
+      if(!books.empty()){const auto& book=books.front();for(int size:{coverTone::detailedThumbHeight,480,400,226,176,120})if(!book.coverBmpPath.empty()&&studioBitmap(renderer,UITheme::getCoverThumbPath(book.coverBmpPath,size),f.x+8,top,f.w-16,low-top-f.body-8,true)){drawn=true;break;}
       f.center(low-f.body,book.title.c_str(),UI_12_FONT_ID);}
       if(!drawn)f.center(cy,loc("ยังไม่มีปกหนังสือ","No book cover cached"));break;
     }

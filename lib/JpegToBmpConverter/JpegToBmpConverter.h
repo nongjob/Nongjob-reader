@@ -10,6 +10,8 @@ class JpegToBmpConverter {
                                           bool oneBit, bool crop = true, bool originalThresholds = false);
 
  public:
+  // Detailed cover cache: two-bit luminance, fit without crop.
+  static bool jpegFileToCoverBmp(HalFile& file,Print& output,int width,int height);
   static bool jpegFileToBmpStream(HalFile& jpegFile, Print& bmpOut, bool crop = true, bool originalThresholds = false);
   // Convert to 1-bit BMP (black and white only, no grays) for fast home screen rendering
   static bool jpegFileTo1BitBmpStreamWithSize(HalFile& jpegFile, Print& bmpOut, int targetMaxWidth,

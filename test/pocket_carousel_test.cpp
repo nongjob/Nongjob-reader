@@ -1,3 +1,4 @@
+#include "../lib/GfxRenderer/CoverTone.h"
 #include "../src/activities/settings/PersonalMenuModel.h"
 #include "../src/activities/settings/PublicReadyModel.h"
 #include "../src/activities/home/PocketCarouselModel.h"
@@ -57,8 +58,8 @@ int main(){
     p.direction(true,1,1);assert(p.page==LibraryPage);p.back();assert(p.page==Books);
   }
   for(int w:{240,480,528})for(int h=100;h<=800;h+=10){
-    auto l=CoverLayout::make(w,h,24,18,40);assert(l.coverHeight>=0&&l.coverWidth<=w-24);
-    if(l.coverHeight>0)assert(l.coverHeight+2*18+2*24+2*40+4*l.gap<=h);
+    auto l=CoverLayout::make(w,h,24,18,40);assert(l.coverHeight>=0&&l.coverWidth<=w-12);
+    if(l.coverHeight>0)assert(l.coverHeight+2*18+2*24+2*40+3*l.gap<=h);
   }
   for(int order=0;order<6;++order)for(int mask=0;mask<8;++mask){
     State p;p.personal=true;p.order=order;p.today=mask&1;p.daily=mask&2;p.games=mask&4;
@@ -68,6 +69,12 @@ int main(){
   }
   State hidden;hidden.personal=true;hidden.page=Bible;hidden.daily=false;hidden.normalize();assert(hidden.page==Tools);
   assert(validOrder(-1)==0&&validOrder(6)==0);
+  assert(coverTone::lift(0)==0&&coverTone::lift(255)==255&&coverTone::lift(128)>128);
+  for(int v=0;v<255;++v)assert(coverTone::lift(v)<=coverTone::lift(v+1));
+  for(int y=0;y<4;++y)for(int x=0;x<4;++x){assert(coverTone::black(0,x,y));assert(!coverTone::black(255,x,y));}
+  for(int src=1;src<=600;src+=13)for(int dst=1;dst<=src;dst+=7){
+    int last=0;for(int x=0;x<dst;++x){int a=coverTone::start(x,src,dst),b=coverTone::end(x,src,dst);assert(a==last&&b>a&&b<=src);last=b;}assert(last==src);
+  }
   assert(homeActions(true)==2&&homeActions(false)==1);
   for(int n=0;n<=6;++n){
     assert(libraryActions(n)==std::min(n,4)+3);

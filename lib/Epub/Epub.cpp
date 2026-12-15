@@ -1,4 +1,5 @@
 #include "Epub.h"
+#include "CoverTone.h"
 
 #include <BitmapHelpers.h>
 #include <FsHelpers.h>
@@ -1099,8 +1100,9 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
     // Generate 1-bit BMP for fast home screen rendering (no gray passes needed)
     int THUMB_TARGET_WIDTH = height * 0.6;
     int THUMB_TARGET_HEIGHT = height;
-    const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
-                                                                             THUMB_TARGET_HEIGHT);
+    const bool success = height==coverTone::detailedThumbHeight
+        ? JpegToBmpConverter::jpegFileToCoverBmp(coverJpg,thumbBmp,height*4/5,height)
+        : JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(coverJpg, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT);
     // Explicitly close() files before calling Storage.remove()
     coverJpg.close();
     thumbBmp.close();
@@ -1128,8 +1130,9 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
     }
     int THUMB_TARGET_WIDTH = height * 0.6;
     int THUMB_TARGET_HEIGHT = height;
-    const bool success =
-        PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT);
+    const bool success = height==coverTone::detailedThumbHeight
+        ? PngToBmpConverter::pngFileToCoverBmp(coverPng,thumbBmp,height*4/5,height)
+        : PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT);
     // Explicitly close() files before calling Storage.remove()
     coverPng.close();
     thumbBmp.close();

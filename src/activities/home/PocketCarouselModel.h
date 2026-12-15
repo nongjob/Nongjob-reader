@@ -54,9 +54,9 @@ struct CoverLayout {
   static constexpr CoverLayout make(int width,int available,int body,int small,int actionHeight){
     if(width<=24||available<=0||body<=0||small<=0)return {};
     const int gap=8;
-    const int reserve=2*small+2*body+2*actionHeight+4*gap;
-    const int h=std::min({480,std::max(0,available-reserve),(width-24)*3/2});
-    return {h,h*2/3,gap};
+    const int reserve=2*small+2*body+2*actionHeight+3*gap;
+    const int h=std::min(560,std::max(0,available-reserve));
+    return {h,width-12,gap};
   }
 };
 constexpr int recentCount(int n){return std::clamp(n,0,4);}

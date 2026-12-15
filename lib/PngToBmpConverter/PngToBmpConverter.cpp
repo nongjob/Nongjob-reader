@@ -545,3 +545,7 @@ bool PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(HalFile& pngFile, Print& 
                                                        int targetMaxHeight) {
   return pngFileToBmpStreamInternal(pngFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true);
 }
+
+bool PngToBmpConverter::pngFileToCoverBmp(HalFile& file,Print& output,int width,int height){
+  return pngFileToBmpStreamInternal(file,output,width,height,false,false,true);
+}

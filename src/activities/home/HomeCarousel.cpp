@@ -17,6 +17,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include <Bitmap.h>
+#include <CoverTone.h>
 #include <HalStorage.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
@@ -241,18 +242,15 @@ void HomeActivity::loopCarousel(){
 // than the nominal slot. Never upscale a tiny thumbnail.
 bool HomeActivity::drawCarouselCover(const RecentBook& book,int x,int y,int width,int height,bool large){
   if(book.coverBmpPath.empty()||width<=0||height<=0)return false;
-  const int bigSizes[]={480,400,226,176,120};
-  const int smallSizes[]={176,226,120,400,480};
-  for(int i=0;i<5;++i){
+  const int bigSizes[]={coverTone::detailedThumbHeight,480,400,226,176,120};
+  const int smallSizes[]={176,226,120,coverTone::detailedThumbHeight,400,480};
+  for(int i=0;i<6;++i){
     const int size=large?bigSizes[i]:smallSizes[i];
     HalFile f;const auto path=UITheme::getCoverThumbPath(book.coverBmpPath,size);
     if(!Storage.openFileForRead("HOME",path.c_str(),f))continue;
     Bitmap bm(f);bool drawn=false;
-    if(bm.parseHeaders()==BmpReaderError::Ok&&bm.getWidth()>0&&bm.getHeight()>0){
-      const float scale=std::min({1.0f,float(width)/bm.getWidth(),float(height)/bm.getHeight()});
-      const int w=std::max(1,int(bm.getWidth()*scale)),h=std::max(1,int(bm.getHeight()*scale));
-      drawn=renderer.drawBitmap(bm,x+(width-w)/2,y+(height-h)/2,width,height);
-    }
+    if(bm.parseHeaders()==BmpReaderError::Ok&&bm.getWidth()>0&&bm.getHeight()>0)
+      drawn=renderer.drawBookCover(bm,x,y,width,height);
     f.close();if(drawn)return true;
   }
   return false;
@@ -284,7 +282,7 @@ void HomeActivity::renderCarousel(){
     y+=h+5;
   };
   const bool biblePage=!quick&&p==Bible&&contentPack_==personal::Pack::Bible;
-  const int minRow=biblePage?std::max(30,lh+6):std::max(40,lh+12);
+  const int minRow=(biblePage||(!quick&&p==Books))?std::max(30,lh+6):std::max(40,lh+12);
   if(editorial&&!quick&&bottom-y>count*minRow+lh+18){
     renderer.drawLine(x,y,x+width,y,2,true);y+=9;
   }
@@ -297,7 +295,7 @@ void HomeActivity::renderCarousel(){
       if(!largeCoverReady_){
         bool loading=false;Rect popup{};
         const auto oldPath=book.coverBmpPath;
-        loadGridCover(book,480,loading,popup);
+        loadGridCover(book,coverTone::detailedThumbHeight,loading,popup);
         if(book.coverBmpPath.empty())book.coverBmpPath=oldPath;
         largeCoverReady_=true;
         if(loading){requestUpdate();return;}
@@ -332,7 +330,7 @@ void HomeActivity::renderCarousel(){
         for(int i=0;i<n;++i){
           auto& book=recentBooks[i];const auto oldPath=book.coverBmpPath;
           // Reuse a large existing cover for the first book when available.
-          if(!oldPath.empty()&&Storage.exists(UITheme::getCoverThumbPath(oldPath,480).c_str()))continue;
+          if(!oldPath.empty()&&(Storage.exists(UITheme::getCoverThumbPath(oldPath,coverTone::detailedThumbHeight).c_str())||Storage.exists(UITheme::getCoverThumbPath(oldPath,480).c_str())))continue;
           loadGridCover(book,176,loading,popup);
           if(book.coverBmpPath.empty())book.coverBmpPath=oldPath;
         }

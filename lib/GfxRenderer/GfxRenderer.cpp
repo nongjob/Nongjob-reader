@@ -1,4 +1,5 @@
 #include "GfxRenderer.h"
+#include "CoverTone.h"
 
 #include <BidiUtils.h>
 #include <BoardConfig.h>
@@ -1771,6 +1772,40 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
   const int renderedHeight = isScaled ? static_cast<int>(std::floor((sourceHeight - 1) * scale)) + 1 : sourceHeight;
   preserveImagePolarity(x, y, renderedWidth, renderedHeight);
   return true;
+}
+
+// Cover-only resampling: average source luminance before ordered dithering.
+// The usual bitmap renderer remains unchanged for EPUB pages and UI images.
+bool GfxRenderer::drawBookCover(const Bitmap& bitmap,int x,int y,int maxWidth,int maxHeight) const {
+  const int sw=bitmap.getWidth(),sh=bitmap.getHeight();
+  if(sw<=0||sh<=0||sw>2048||sh>2048||maxWidth<=0||maxHeight<=0||
+     maxWidth>1024||maxHeight>1024||bitmap.getRowBytes()<=0||bitmap.getRowBytes()>8192)return false;
+  if(fontCacheManager_&&fontCacheManager_->isScanning())return false;
+  // Do not enlarge low-resolution art; use the detailed source cache instead.
+  const float scale=std::min({1.0f,float(maxWidth)/sw,float(maxHeight)/sh});
+  const int dw=std::max(1,int(sw*scale)),dh=std::max(1,int(sh*scale));
+  x+=(maxWidth-dw)/2;y+=(maxHeight-dh)/2;
+  auto gray=makeUniqueNoThrow<uint8_t[]>(sw);
+  auto raw=makeUniqueNoThrow<uint8_t[]>(bitmap.getRowBytes());
+  auto sums=makeUniqueNoThrow<uint32_t[]>(dw);
+  if(!gray||!raw||!sums)return false;
+  for(int yy=0;yy<dh;++yy){
+    const int y0=coverTone::start(yy,sh,dh),y1=coverTone::end(yy,sh,dh);
+    std::fill_n(sums.get(),dw,0u);
+    for(int sy=y0;sy<y1;++sy){
+      if(bitmap.readRowGray(sy,gray.get(),raw.get())!=BmpReaderError::Ok)return false;
+      for(int xx=0;xx<dw;++xx){
+        const int x0=coverTone::start(xx,sw,dw),x1=coverTone::end(xx,sw,dw);
+        for(int sx=x0;sx<x1;++sx)sums[xx]+=gray[sx];
+      }
+    }
+    for(int xx=0;xx<dw;++xx){
+      const int samples=(coverTone::end(xx,sw,dw)-coverTone::start(xx,sw,dw))*(y1-y0);
+      const int v=sums[xx]/samples;
+      drawPixel(x+xx,y+yy,coverTone::black(v,xx,yy));
+    }
+  }
+  preserveImagePolarity(x,y,dw,dh);return true;
 }
 
 bool GfxRenderer::drawBitmap1Bit(const Bitmap& bitmap, const int x, const int y, const int maxWidth,
