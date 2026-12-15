@@ -264,8 +264,9 @@ void HomeActivity::renderCarousel(){
     }
   }else if(!quick&&p==Books){
     if(bottom-y-count*minRow>90){
-      companionMenu::icon(renderer,Icon::Book,x+(width-32)/2,y+12);y+=54;
-      centered(local("เริ่มอ่านหนังสือสักเล่ม","Start your next book"),UI_12_FONT_ID);
+      if(unified&&bottom-y-count*minRow>142){companionMenu::bookBuddy(renderer,x+(width-76)/2,y+8,76);y+=90;}
+      else{companionMenu::icon(renderer,Icon::Book,x+(width-32)/2,y+12);y+=54;}
+      centered(local("หนังสือเล่มต่อไปรออยู่","Your next book is waiting"),UI_12_FONT_ID);
       centered(local("เลือกจากคลังหนังสือหรือ SD Card","Browse your library or SD card"));
       y+=10;
     }
@@ -335,7 +336,7 @@ void HomeActivity::renderCarousel(){
     if(end>y+small*3){smartSleep::renderForecast(renderer,y,end);y=end+5;}
     if(!weatherNotice_.empty())centered(weatherNotice_.c_str());
   }else if(!quick&&p==Games&&bottom-y-count*minRow>small+16){
-    centered(local("พักสายตาจากหนังสือสักครู่","Take a little break"));y+=8;
+    centered(local("พักสักนิด เล่นสักหน่อย","A little time to play"));y+=8;
   }
   if(tilePage&&bottom-y>=68){
     const auto tiles=Tiles::make(bottom-y,width,count,sel,p==Games?124:96,68);
@@ -346,14 +347,14 @@ void HomeActivity::renderCarousel(){
       const int hh=tiles.height-6;
       if(hh<20)continue;
       if(pixel)renderer.drawRect(xx,yy,cw,hh,active?2:1,true);
-      else renderer.drawRoundedRect(xx,yy,cw,hh,active?2:1,soft?8:4,true);
+      else renderer.drawRoundedRect(xx,yy,cw,hh,active?2:1,unified?9:soft?8:4,true);
       if(active)renderer.fillRect(xx+5,yy+6,3,std::max(1,hh-12),true);
       const int ix=xx+(cw-32)/2,iy=yy+7;
       if(hh>=32+lh+14){
         if(p==Games)companionMenu::icon(renderer,i==0?Icon::Grid:i==1?Icon::Cards:Icon::Game,ix,iy);
         else if(i==3)renderer.drawIcon(TransferIcon,ix,iy,32);
-        else if(i==2||i==4||i==5||i==8||i==9)renderer.drawIcon(Settings2Icon,ix,iy,32);
-        else companionMenu::icon(renderer,i==6?Icon::Search:i==7?Icon::Stats:i==1?Icon::Grid:Icon::Book,ix,iy);
+        else if(i==4)renderer.drawIcon(Settings2Icon,ix,iy,32);
+        else companionMenu::icon(renderer,companionMenu::toolIcon(i),ix,iy);
       }
       const int ty=hh>=32+lh+14?yy+41:yy+3;
       UITheme::drawCenteredWrappedText(renderer,Rect{xx+9,ty,cw-18,std::max(1,yy+hh-ty-3)},UI_12_FONT_ID,carouselLabel(i),2);
@@ -387,9 +388,10 @@ void HomeActivity::renderCarousel(){
     if(drawGlyph){
       if(chooser)pageIcon(carouselState_.pageAt(i),ix,iy);
       else if(quick){
+        constexpr Icon quickIcons[]={Icon::Moon,Icon::Refresh,Icon::Text,Icon::Refresh,Icon::Theme,Icon::Sleep,Icon::Pack,Icon::Help};
         if(i==3)renderer.drawIcon(TransferIcon,ix,iy,32);
-        else if(i>=2)renderer.drawIcon(Settings2Icon,ix,iy,32);
-        else companionMenu::icon(renderer,i==0?Icon::Weather:Icon::Grid,ix,iy);
+        else if(i==7)renderer.drawIcon(Settings2Icon,ix,iy,32);
+        else if(i>=0&&i<8)companionMenu::icon(renderer,quickIcons[i],ix,iy);
       }else if(p==Books){
         if(idx==1)renderer.drawIcon(LibraryIcon,ix,iy,32);
         else if(idx==3)renderer.drawIcon(FolderIcon,ix,iy,32);
@@ -400,8 +402,8 @@ void HomeActivity::renderCarousel(){
       else if(p==Games)companionMenu::icon(renderer,i==0?Icon::Grid:i==1?Icon::Cards:Icon::Game,ix,iy);
       else if(p==Tools){
         if(i==3)renderer.drawIcon(TransferIcon,ix,iy,32);
-        else if(i==2||i==4||i==5||i==8||i==9)renderer.drawIcon(Settings2Icon,ix,iy,32);
-        else companionMenu::icon(renderer,i==6?Icon::Search:i==7?Icon::Stats:i==1?Icon::Grid:Icon::Book,ix,iy);
+        else if(i==4)renderer.drawIcon(Settings2Icon,ix,iy,32);
+        else companionMenu::icon(renderer,companionMenu::toolIcon(i),ix,iy);
       }
     }
     const int tx=x+(drawGlyph?55:14);
@@ -418,7 +420,7 @@ void HomeActivity::renderCarousel(){
   // Localized page strip + current position. Keep control hints separate
   // from the hardware front-button labels (which are remappable).
   const char* tabs[]={local("หนังสือ","BOOKS"),local("รายวัน","DAILY"),local("วันนี้","TODAY"),local("อากาศ","SKY"),local("เกม","PLAY"),local("เครื่องมือ","TOOLS")};
-  const auto tip=chooser?local("ขึ้นลง เลือกหน้า | OK เปิด","Up/down: page | OK: open"):quick?local("ขึ้นลง เลือก | OK เปิด","Up/down: select | OK: open"):local("ซ้ายขวา เปลี่ยนหน้า | Back ค้าง: ตั้งค่าด่วน","L/R: tabs | Hold Back: quick settings");
+  const auto tip=chooser?local("ขึ้นลง เลือกหน้า | OK เปิด","Up/down: page | OK: open"):quick?local("ขึ้นลง เลือก | OK เปิด","Up/down: select | OK: open"):local("ซ้ายขวา: หน้า | ขึ้นลง: เลือก | Back ค้าง: ตั้งค่าด่วน","L/R: tabs | U/D: select | Hold Back: quick");
   UITheme::drawCenteredWrappedText(renderer,Rect{x,footer-small-8,width,small+2},UI_10_FONT_ID,tip,1);
   renderer.drawLine(x,footer-4,x+width,footer-4,true);
   for(int i=0;i<carouselState_.pageCount();++i){

@@ -206,7 +206,7 @@ void PocketCompanionActivity::render(RenderLock&&){
         const int pos=pocket::weekday(year,month,1)+d-1,xx=x+pos%7*cell,yy=y+pos/7*cell;
         const bool today=year==todayYear&&month==todayMonth&&d==todayDay;
         const int font=cell>=big+6?UI_12_FONT_ID:UI_10_FONT_ID;
-        if(today&&cell>6)renderer.fillRect(xx+2,yy+2,cell-4,cell-4,true);
+        if(today&&cell>6)renderer.fillRoundedRect(xx+2,yy+2,cell-4,cell-4,4,Color::Black);
         snprintf(buf,sizeof(buf),"%d",d);
         renderer.drawText(font,xx+(cell-renderer.getTextWidth(font,buf))/2,yy+(cell-renderer.getLineHeight(font))/2,buf,!today);
         if(cell>=lh+8&&lunarReady&&lunarMonth[d-1].holy)renderer.fillRect(xx+cell-7,yy+3,3,3,!today);
@@ -218,7 +218,9 @@ void PocketCompanionActivity::render(RenderLock&&){
     smartSleep::renderForecast(renderer,top,bottom);
   } else if(view==View::Stats){
     if(!hasDate)center(tr(STR_POCKET_SET_CLOCK));
-    else {center(tr(STR_POCKET_TODAY));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(todaySeconds/3600),(unsigned long)(todaySeconds/60%60));center(buf);
+    else {
+      if(bottom-y>12*(lh+4)+90){companionMenu::bookBuddy(renderer,content.x+(content.width-72)/2,y,72);y+=78;}
+      center(tr(STR_POCKET_TODAY));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(todaySeconds/3600),(unsigned long)(todaySeconds/60%60));center(buf);
       center(tr(STR_POCKET_WEEK));snprintf(buf,sizeof(buf),"%lu h %lu min",(unsigned long)(weekSeconds/3600),(unsigned long)(weekSeconds/60%60));center(buf);
       snprintf(buf,sizeof(buf),"%s: %u",tr(STR_READING_STREAK_RECENT),streakDays);center(buf);
       snprintf(buf,sizeof(buf),"%s: %u",tr(STR_READING_FINISHED_RECENT),finishedBooks);center(buf);
@@ -235,7 +237,12 @@ void PocketCompanionActivity::render(RenderLock&&){
     for(int i=0;i<n*n;++i){int xx=x+i%n*cell,yy=y+i/n*cell;
       renderer.drawRect(xx,yy,cell,cell);
       if(i==cursor&&cell>4)renderer.drawRect(xx+2,yy+2,cell-4,cell-4);
-      if(isOx){const char* s=ox.cells[i]==1?"X":ox.cells[i]==2?"O":"";renderer.drawText(UI_10_FONT_ID,xx+(cell-renderer.getTextWidth(UI_10_FONT_ID,s))/2,yy+(cell-lh)/2,s);}
+      if(isOx){
+        if(cell>=24){const int a=cell/4,b=cell-a;
+          if(ox.cells[i]==1){renderer.drawLine(xx+a,yy+a,xx+b,yy+b,3,true);renderer.drawLine(xx+b,yy+a,xx+a,yy+b,3,true);}
+          else if(ox.cells[i]==2)renderer.drawRoundedRect(xx+a,yy+a,b-a,b-a,3,std::max(1,(b-a)/2),true);
+        }else{const char* s=ox.cells[i]==1?"X":ox.cells[i]==2?"O":"";renderer.drawText(UI_10_FONT_ID,xx+(cell-renderer.getTextWidth(UI_10_FONT_ID,s))/2,yy+(cell-lh)/2,s);}
+      }
       else if(sudoku.cells[i]){number(sudoku.cells[i],xx,yy+(cell-lh)/2,cell);if(sudoku.fixed[i])renderer.fillRect(xx+3,yy+cell-3,std::max(1,cell-6),1);}
     }
     if(!isOx)for(int i=3;i<9;i+=3){renderer.drawLine(x+i*cell,y,x+i*cell,y+9*cell,2,true);renderer.drawLine(x,y+i*cell,x+9*cell,y+i*cell,2,true);}
@@ -259,7 +266,7 @@ void PocketCompanionActivity::render(RenderLock&&){
       for(int i=0;i<n;++i){
         const int x=start+i*step;
         renderer.fillRect(x,y,cardW,cardH,false);
-        renderer.drawRect(x,y,cardW,cardH);
+        renderer.drawRoundedRect(x,y,cardW,cardH,1,5,true);
         if(house&&i==1&&!blackjack.outcome){
           for(int yy=y+5;yy<y+cardH-4;yy+=6)
             for(int xx=x+5;xx<x+cardW-4;xx+=6)

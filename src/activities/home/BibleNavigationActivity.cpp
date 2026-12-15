@@ -1,4 +1,5 @@
 #include "BibleNavigationActivity.h"
+#include "CompanionMenuUi.h"
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
@@ -181,9 +182,8 @@ void BibleNavigationActivity::render(RenderLock&&){
   for(int i=first;i<count&&i<first+rows;++i){
     std::string label=stage_==0?books_[i].title:stage_==1?std::string(tr(STR_BIBLE_NAV_CHAPTER))+" "+std::to_string(chapters_[i].number):
       std::string(tr(STR_BIBLE_NAV_VERSE))+" "+std::to_string(chapters_[chapter_].verses[i]);
-    const int y=top+(i-first)*rh;const bool active=i==selected_;
-    if(active)renderer.fillRect(area.x+6,y,area.width-12,rh-3,true);
-    UITheme::drawCenteredWrappedText(renderer,Rect{area.x+12,y,area.width-24,rh-3},UI_12_FONT_ID,label.c_str(),1,!active);
+    const int y=top+(i-first)*rh;
+    companionMenu::textRow(renderer,area.x+6,y,area.width-12,rh,i==selected_,label.c_str(),1);
   }
   if(error_)renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,tr(STR_BIBLE_EXPANSION_MISSING));
   else if(count>0){const auto pos=std::to_string(selected_+1)+" / "+std::to_string(count);renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,pos.c_str());}

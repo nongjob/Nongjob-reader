@@ -286,10 +286,7 @@ void CalmDashboardActivity::renderStudioPicker(){
   GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),"Screensaver Studio",nullptr,false);
   const int row=std::max(38,body+8),visible=std::max(1,(end-y)/row),first=std::max(0,std::min(studioIndex_-visible/2,studioCount-visible));
   for(int i=first;i<studioCount&&i<first+visible&&y+row<=end;++i,y+=row){
-    const bool active=i==studioIndex_;
-    if(active)renderer.fillRect(x,y,w,row-3,true);
-    const auto label=renderer.truncatedText(UI_12_FONT_ID,studioName(i),w-22);
-    renderer.drawText(UI_12_FONT_ID,x+10,y+(row-body)/2,label.c_str(),!active,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
+    companionMenu::textRow(renderer,x,y,w,row,i==studioIndex_,studioName(i),1);
   }
   const std::string pos=std::to_string(studioIndex_+1)+"/"+std::to_string(studioCount);
   renderer.drawCenteredText(UI_10_FONT_ID,end+2,pos.c_str());
@@ -324,15 +321,17 @@ void CalmDashboardActivity::renderContentPicker(){
   const int row=std::max(38,body+lh+12),visible=std::max(1,(end-y)/row),first=std::max(0,std::min(contentIndex_-visible/2,n-visible));
   for(int i=first;i<n&&i<first+visible&&y+row<=end;++i,y+=row){
     const auto p=static_cast<personal::Pack>(i);const bool focus=i==contentIndex_;
-    if(focus)renderer.drawRoundedRect(x,y,w,row-3,2,5,true);
+    if(focus){renderer.drawRoundedRect(x,y,w,row-3,2,6,true);renderer.fillRect(x+5,y+6,3,row-14,true);}
+    else renderer.drawLine(x+8,y+row-1,x+w-8,y+row-1,true);
+    companionMenu::icon(renderer,i==0?companionMenu::Icon::Moon:p==personal::Pack::Tarot?companionMenu::Icon::Cards:companionMenu::Icon::Book,x+14,y+(row-32)/2);
     std::string label=personal::packName(p);if(p==prefs_.contentPack)label+=" *";
-    renderer.drawText(UI_12_FONT_ID,x+12,y+3,renderer.truncatedText(UI_12_FONT_ID,label.c_str(),w-24).c_str());
+    renderer.drawText(UI_12_FONT_ID,x+58,y+3,renderer.truncatedText(UI_12_FONT_ID,label.c_str(),w-70).c_str());
     std::string status;
     if(i==0)status=th?"ซ่อนหน้า Daily":"Hide Daily page";
     else if(contentStatus_[i]<0)status=th?"ยังไม่มีข้อมูลหรือไฟล์ไม่ถูกต้อง":"Missing or invalid index";
     else if(p==personal::Pack::Bible)status=th?"พบสารบัญ Bible TXT":"Bible TXT index found";
     else status=std::to_string(contentStatus_[i])+(th?" รายการในสารบัญ":" indexed entries");
-    renderer.drawText(UI_10_FONT_ID,x+12,y+body+5,renderer.truncatedText(UI_10_FONT_ID,status.c_str(),w-24).c_str());
+    renderer.drawText(UI_10_FONT_ID,x+58,y+body+5,renderer.truncatedText(UI_10_FONT_ID,status.c_str(),w-70).c_str());
   }
   UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2,w,lh+2},UI_10_FONT_ID,failed_?tr(STR_POCKET_SAVE_ERROR):th?"* ชุดปัจจุบัน | OK เลือก":"* Current pack | OK select",1);
   UITheme::drawCenteredWrappedText(renderer,Rect{x,end+lh+5,w,2*lh},UI_10_FONT_ID,th?"ไม่ลบข้อมูลเมื่อเปลี่ยนชุด":"Switching packs keeps your files",2);
