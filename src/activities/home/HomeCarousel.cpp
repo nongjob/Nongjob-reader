@@ -5,7 +5,6 @@
 #include "TarotArt.h"
 #include "CompanionMenuUi.h"
 #include "HybridArt.h"
-#include "util/BookProgress.h"
 #include "BibleNavigationActivity.h"
 #include "BibleSearchActivity.h"
 #include "BiblePlanActivity.h"
@@ -111,7 +110,7 @@ void HomeActivity::activateCarousel(int row){
         const auto p=smartSleep::loadPreferences();
         contentPack_=p.contentPack;carouselState_.daily=p.dailyVisible&&contentPack_!=personal::Pack::None;
         carouselState_.today=p.today;carouselState_.games=p.games;carouselState_.order=p.pageOrder;carouselState_.normalize();
-        carouselState_.selected[Bible]=0;verseReady_=false;dailyLabel_.clear();dailyText_.clear();dailyId_.clear();
+        if(entry==CalmDashboardActivity::Entry::Content){carouselState_.selected[Bible]=0;verseReady_=false;dailyLabel_.clear();dailyText_.clear();dailyId_.clear();}
         requestUpdate();
       });
   };
@@ -131,8 +130,13 @@ void HomeActivity::activateCarousel(int row){
       case 8:direct(CalmDashboardActivity::Entry::Carousel);return;
       case 9:{
         RenderLock lock;auto p=smartSleep::loadPreferences();p.sleepStyle=personal::SleepStyle::Cover;p.shuffleSleep=false;
-        if(smartSleep::savePreferences(p)){SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;SETTINGS.saveToFile();weatherNotice_=local("พักจอเป็นปกหนังสือแล้ว","Book cover sleep enabled");}
-        else weatherNotice_=tr(STR_POCKET_SAVE_ERROR);
+        const auto oldPrefs=smartSleep::loadPreferences();
+        const auto oldScreen=SETTINGS.sleepScreen;
+        if(smartSleep::savePreferences(p)){
+          SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;
+          if(SETTINGS.saveToFile())quickNotice_=local("พักจอเป็นปกหนังสือแล้ว","Book cover sleep enabled");
+          else{SETTINGS.sleepScreen=oldScreen;smartSleep::savePreferences(oldPrefs);quickNotice_=tr(STR_POCKET_SAVE_ERROR);}
+        }else quickNotice_=tr(STR_POCKET_SAVE_ERROR);
         requestUpdate();return;
       }
     }
@@ -185,7 +189,7 @@ void HomeActivity::activateCarousel(int row){
         case 2:direct(CalmDashboardActivity::Entry::Themes);return;
         case 3:onFileTransferOpen();return;
         case 4:onSettingsOpen();return;
-        case 5:{RenderLock lock;carouselState_.openQuick();}requestUpdate();return;
+        case 5:{RenderLock lock;quickNotice_.clear();carouselState_.openQuick();}requestUpdate();return;
         case 6:if(auto a=makeUniqueNoThrow<DictionaryLookupActivity>(renderer,mappedInput))startActivityForResult(std::move(a),nullptr);return;
         case 7:pocket(3);return;
         case 8:theme();return;
@@ -200,7 +204,7 @@ void HomeActivity::loopCarousel(){
   if(bookOption_>=0){loopBookOptions();return;}
   // Keep long press handling isolated from readers and subactivities.
   if(mappedInput.wasLongPressed(B::Back,700)){
-    {RenderLock lock;if(carouselState_.quick)carouselState_.back();else carouselState_.openQuick();}
+    {RenderLock lock;if(carouselState_.quick)carouselState_.back();else{quickNotice_.clear();carouselState_.openQuick();}}
     requestUpdate();return;
   }
   if(!carouselState_.quick&&!carouselState_.chooser&&mappedInput.wasLongPressed(B::Down,700)){
@@ -477,7 +481,7 @@ void HomeActivity::renderCarousel(){
     const int tx=x+(drawGlyph?55:14);
     std::string text=carouselLabel(i);
     if(carouselState_.quick&&i==0)text+=SETTINGS.screenInverted?"  ON":"  OFF";
-    if(carouselState_.quick&&i==9&&!weatherNotice_.empty())text=weatherNotice_;
+    if(carouselState_.quick&&i==9&&!quickNotice_.empty())text=quickNotice_;
     if(!quick&&p==Calendar&&i==4)text=dualEra_?"BE + CE":calendarBE_?"BE":"CE";
     const auto label=renderer.truncatedText(UI_12_FONT_ID,text.c_str(),x+width-24-tx);
     renderer.drawText(UI_12_FONT_ID,tx,y+(rh-lh)/2,label.c_str(),!solid,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
