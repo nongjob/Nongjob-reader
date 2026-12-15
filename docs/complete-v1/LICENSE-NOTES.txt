@@ -1,0 +1,7 @@
+RC evaluation bundle; not cleared for unconditional public or commercial redistribution.
+Firmware: exact source https://github.com/nongjob/Nongjob-reader/tree/be556d615b46c5085377eaad95372983d3edf7ce
+Build instructions: https://github.com/nongjob/Nongjob-reader/blob/be556d615b46c5085377eaad95372983d3edf7ce/licenses/README.md
+Original MIT and repository third-party notices in DOCUMENTS/firmware-licenses. The combined firmware includes GPLv3 components; complete corresponding-source and platform notice obligations must be reviewed before public distribution.
+Quran and Pali source notices are retained in their SD folders; follow source-specific conditions, attribution, text integrity and version requirements.
+Thai KJV copyright 2003 Philip Pope, CC BY-NC-ND 4.0, noncommercial redistribution only. The original Bible artifact is separated; retain its SOURCE.txt. English WEB is public domain. Do not distribute altered scripture or sell this optional data.
+No standalone fonts or proprietary art included. Existing SD fonts/dictionaries are not removed.

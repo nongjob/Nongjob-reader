@@ -1,0 +1,7 @@
+Recovery / การกู้คืน
+Keep a full SD backup before installing. Do not format or delete .crosspoint.
+Use Getting Started & Support > Reset personal settings for a confirmed personal-preferences-only reset.
+If necessary, reinstall known CI-passed #74 using the existing SD Firmware Update process:
+https://github.com/nongjob/Nongjob-reader/actions/runs/49407350454/artifacts/16816964247
+Restore the SD backup only if needed. Never flash firmware for a different device.
+Hardware recovery and actual behavior have not been certified by CI.

@@ -1,0 +1,65 @@
+{
+  "firmware_commit": "be556d615b46c5085377eaad95372983d3edf7ce",
+  "build": 78,
+  "artifacts": [
+    {
+      "key": "firmware",
+      "run": 49423336275,
+      "id": 16828045710,
+      "sha256": "544dfab6909e9e2bf21c3cdb2e9d70ee451d2e3370d0af5d7241d371527ccc9c",
+      "manifest": false,
+      "roots": [
+        "firmware.bin"
+      ]
+    },
+    {
+      "key": "verification",
+      "run": 49423336275,
+      "id": 16827926012,
+      "sha256": "0b8b16b676c6412f51d49228c2697941f7cf5b48d2e2ff1db5243c8b042b75bf",
+      "manifest": false,
+      "roots": []
+    },
+    {
+      "key": "personal",
+      "run": 49423141515,
+      "id": 16825465011,
+      "sha256": "f3fa37bb131cbe5a066af538fb1e11ba0c5f1356f51688968ed97db138c33724",
+      "manifest": true,
+      "roots": [
+        "content",
+        "calendar"
+      ]
+    },
+    {
+      "key": "quran",
+      "run": 49423336266,
+      "id": 16822849771,
+      "sha256": "04cdfeb1573b3a219915b7ec9a88043e806f8cad9839917d3aa29d560c4567f5",
+      "manifest": true,
+      "roots": [
+        "content"
+      ]
+    },
+    {
+      "key": "pali",
+      "run": 49423336266,
+      "id": 16824929211,
+      "sha256": "5885370aabd2d9cec9b8fc361ae86fe55ad71a9e7963c49aa6841425e072cf7a",
+      "manifest": true,
+      "roots": [
+        "content"
+      ]
+    },
+    {
+      "key": "bible",
+      "run": 49287722633,
+      "id": 16751417990,
+      "sha256": "865ecac82c081fbb37538f4a5dc428d175feac9df446e8fd842b1ed94b49a568",
+      "manifest": true,
+      "roots": [
+        "bible"
+      ]
+    }
+  ]
+}

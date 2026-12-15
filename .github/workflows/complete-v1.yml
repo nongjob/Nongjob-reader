@@ -1,0 +1,53 @@
+name: Nongjob OS V1.0 Complete
+on:
+  push:
+    branches: [feature/pocket-companion]
+    paths:
+      - scripts/build_complete_v1.py
+      - scripts/complete_v1_inputs.json
+      - docs/complete-v1/**
+      - .github/workflows/complete-v1.yml
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Checkout exact firmware source for notices
+        uses: actions/checkout@v6
+        with:
+          ref: be556d615b46c5085377eaad95372983d3edf7ce
+          path: firmware-source
+      - name: Fetch pinned verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir archives
+          python3 - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          cfg=json.loads(Path("scripts/complete_v1_inputs.json").read_text())
+          repo=os.environ["GITHUB_REPOSITORY"]
+          for a in cfg["artifacts"]:
+              meta=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/artifacts/{a['id']}"]))
+              if meta["expired"] or meta["digest"]!="sha256:"+a["sha256"] or meta["workflow_run"]["id"]!=a["run"]:
+                  raise SystemExit(f"Unexpected artifact metadata: {a['key']}")
+              # The Pali and Quran run is green, as are firmware and starter.
+              run=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs/{a['run']}"]))
+              if run["conclusion"]!="success":raise SystemExit(f"Source run not successful: {a['run']}")
+              with open("archives/"+a["key"]+".zip","wb") as f:
+                  subprocess.run(["gh","api",f"repos/{repo}/actions/artifacts/{a['id']}/zip"],stdout=f,check=True)
+          PY
+      - name: Assemble and validate complete ZIP
+        run: python3 scripts/build_complete_v1.py --inputs scripts/complete_v1_inputs.json --archives archives --work assembly --out dist/Nongjob-OS-V1.0-Complete-RC78.zip
+      - name: Upload one-file install package
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nongjob-OS-V1.0-Complete-RC78
+          path: dist/Nongjob-OS-V1.0-Complete-RC78.zip
+          compression-level: 0
+          if-no-files-found: error
