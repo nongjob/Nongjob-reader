@@ -4,7 +4,6 @@ on:
     branches: [release/xteink-family-preview02]
     paths:
       - '.github/workflows/publish-family-preview02.yml'
-      - 'docs/family-preview/**'
   workflow_dispatch:
 permissions:
   contents: write
@@ -60,7 +59,7 @@ jobs:
           set -euo pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite."
-            exit 1
+            exit 0
           fi
           gh release create "$TAG" dist/FAMILY-PREVIEW.md dist/Nongjob-Universal-Starter-Preview02.zip dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$FAMILY_SHA" --prerelease \
