@@ -102,3 +102,26 @@ jobs:
             docs/personal-edition.md
             docs/nongjob-v1-release.md
           if-no-files-found: error
+
+  complete:
+    if: github.ref == 'refs/heads/feature/pocket-companion'
+    needs: [build, reader-regression]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch verified current firmware and pinned content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_current_complete.py
+      - name: Assemble and verify one-download package
+        run: python3 scripts/build_complete_v1.py --inputs current-complete-inputs.json --archives archives --work assembly --out dist/Nongjob-OS-V1.0-Complete-RC${{ github.run_number }}.zip
+      - name: Upload complete candidate
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nongjob-OS-V1.0-Complete-RC${{ github.run_number }}
+          path: dist/Nongjob-OS-V1.0-Complete-RC${{ github.run_number }}.zip
+          compression-level: 0
+          if-no-files-found: error

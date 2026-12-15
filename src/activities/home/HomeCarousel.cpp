@@ -188,10 +188,10 @@ void HomeActivity::loopCarousel(){
     {RenderLock lock;if(carouselState_.quick)carouselState_.back();else carouselState_.openQuick();}
     requestUpdate();return;
   }
-  if(mappedInput.wasLongPressed(B::Down,700)){
+  if(!carouselState_.quick&&!carouselState_.chooser&&mappedInput.wasLongPressed(B::Down,700)){
     {RenderLock lock;carouselState_.openChooser();}requestUpdate();return;
   }
-  if(mappedInput.wasLongPressed(B::Up,700)){
+  if(!carouselState_.quick&&!carouselState_.chooser&&mappedInput.wasLongPressed(B::Up,700)){
     {RenderLock lock;carouselState_.back();carouselState_.page=Books;carouselState_.selected[Books]=0;}requestUpdate();return;
   }
   if(mappedInput.wasLongPressed(B::Confirm,700)){
@@ -231,7 +231,6 @@ void HomeActivity::renderCarousel(){
   const bool soft=!unified&&carouselStyle_==Style::Soft,pixel=carouselStyle_==Style::Pixel,inkStyle=carouselStyle_==Style::Ink;
   const bool editorial=carouselStyle_==Style::Editorial;
   const bool cards=false;
-  const bool coverFocus=editorial||homeWidgets_.theme==calmDashboard::MenuTheme::CoverFocus;
   GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),chooser?local("เลือกหน้า","Jump to page"):quick?local("ตั้งค่าด่วน","Quick settings"):p==Bible?personal::packName(contentPack_):title(p),nullptr,false);
   auto centered=[&](const char* s,int font=UI_10_FONT_ID){
     const int h=renderer.getLineHeight(font);
@@ -239,7 +238,6 @@ void HomeActivity::renderCarousel(){
     y+=h+5;
   };
   const int minRow=std::max(40,lh+12);
-  const bool tilePage=false; // Hybrid uses one vertical selection axis on every page.
   if(editorial&&!quick&&bottom-y>count*minRow+lh+18){
     renderer.drawLine(x,y,x+width,y,2,true);y+=9;
   }
@@ -363,31 +361,11 @@ void HomeActivity::renderCarousel(){
     if(end>y+small*3){smartSleep::renderForecast(renderer,y,end);y=end+5;}
     if(!weatherNotice_.empty())centered(weatherNotice_.c_str());
   }else if(!quick&&p==Games&&bottom-y-count*minRow>small+16){
+    if(bottom-y-count*minRow>82){
+      companionMenu::icon(renderer,Icon::Game,x+(width-32)/2,y+7);y+=48;
+    }
     centered(local("พักสักนิด เล่นสักหน่อย","A little time to play"));y+=8;
   }
-  if(tilePage&&bottom-y>=68){
-    const auto tiles=Tiles::make(bottom-y,width,count,sel,p==Games?124:96,68);
-    const int gap=8,cw=(width-gap)/2;
-    for(int i=tiles.first;i<tiles.first+tiles.count;++i){
-      const int k=i-tiles.first,xx=x+(k%2)*(cw+gap),yy=y+(k/2)*tiles.height;
-      const bool active=i==sel;
-      const int hh=tiles.height-6;
-      if(hh<20)continue;
-      if(pixel)renderer.drawRect(xx,yy,cw,hh,active?2:1,true);
-      else renderer.drawRoundedRect(xx,yy,cw,hh,active?2:1,unified?9:soft?8:4,true);
-      if(active)renderer.fillRect(xx+5,yy+6,3,std::max(1,hh-12),true);
-      const int ix=xx+(cw-32)/2,iy=yy+7;
-      if(hh>=32+lh+14){
-        if(p==Games)companionMenu::icon(renderer,i==0?Icon::Grid:i==1?Icon::Cards:Icon::Game,ix,iy);
-        else if(i==3)renderer.drawIcon(TransferIcon,ix,iy,32);
-        else if(i==4)renderer.drawIcon(Settings2Icon,ix,iy,32);
-        else companionMenu::icon(renderer,companionMenu::toolIcon(i),ix,iy);
-      }
-      const int ty=hh>=32+lh+14?yy+41:yy+3;
-      UITheme::drawCenteredWrappedText(renderer,Rect{xx+9,ty,cw-18,std::max(1,yy+hh-ty-3)},UI_12_FONT_ID,carouselLabel(i),2);
-    }
-    if(tiles.count<count){const int rail=bottom-y,thumb=std::max(3,rail*tiles.count/count);renderer.fillRect(x+width+3,y+(rail-thumb)*tiles.first/std::max(1,count-tiles.count),2,thumb,true);}
-  }else{
   const auto rows=Rows::make(bottom-y,count,sel,!quick&&p==Games?100:62,minRow);
   const int rh=rows.height;
   if(rows.count>0&&rows.count<count){
@@ -444,7 +422,6 @@ void HomeActivity::renderCarousel(){
     if(active){const int ax=x+width-12,ay=y+rh/2;renderer.drawLine(ax-4,ay-5,ax+1,ay,!solid);renderer.drawLine(ax+1,ay,ax-4,ay+5,!solid);}
     if(!cards&&!solid&&p!=Books)renderer.drawLine(x+8,y+rh-1,x+width-8,y+rh-1,true);
   }
-  }
   // Low-noise page indicator. Only the active page is named.
   const int total=carouselState_.pageCount(),dotY=footer-6;
   const int dotW=8,gap=8,activeW=20,span=total*(dotW+gap)-gap+activeW-dotW;
@@ -458,8 +435,10 @@ void HomeActivity::renderCarousel(){
   }
   const auto pageLabel=std::to_string(carouselState_.pageIndex()+1)+"/"+std::to_string(total)+"  "+title(p);
   UITheme::drawCenteredWrappedText(renderer,Rect{x,footer+1,width,small+3},UI_10_FONT_ID,pageLabel.c_str(),1);
-  const auto hints=mappedInput.mapFrontLabels(tr(STR_BACK),tr(STR_SELECT),
-      !quick&&p==Books?"":tr(STR_DIR_UP),!quick&&p==Books?"":tr(STR_DIR_DOWN));
+  const char* prev=!quick&&p==Books?"":tr(STR_DIR_UP);
+  const char* next=!quick&&p==Books?"":tr(STR_DIR_DOWN);
+  const bool swapped=mappedInput.isNavDirectionSwapped();
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),swapped?next:prev,swapped?prev:next);
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer(forceCarouselRefresh_?HalDisplay::FULL_REFRESH:!firstRenderDone?HalDisplay::HALF_REFRESH:HalDisplay::FAST_REFRESH);forceCarouselRefresh_=false;firstRenderDone=true;
 }

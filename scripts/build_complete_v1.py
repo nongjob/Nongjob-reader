@@ -91,23 +91,25 @@ def assemble(cfg,archives,work,output,source_tree):
     b=json.loads(budget.read_text())
     if b["RAM"]["percent"]>25 or b["Flash"]["percent"]>85:raise ValueError("Resource budget exceeded")
     for name in ("INSTALL-TH.txt","INSTALL-EN.txt","CHANGELOG.md","RECOVERY.txt","LICENSE-NOTES.txt"):
-        shutil.copyfile(source_tree/"docs/complete-v1"/name,package/name)
+        text=(source_tree/"docs/complete-v1"/name).read_text(encoding="utf-8")
+        text=text.replace("RC80",f"RC{cfg['build']}").replace("RC Build #80",f"RC Build #{cfg['build']}").replace("96377b57d794aa3e134d0ea32b0356c5c00ebc52",cfg["firmware_commit"])
+        if cfg.get("hybrid"):
+            if name=="INSTALL-TH.txt":text+="\nHybrid Reader: ปุ่มข้างบน/ล่างเปลี่ยนหน้า Carousel; ปุ่มหน้าซ้าย/ขวาเลื่อนรายการ; OK เปิด; Back กลับ Home. Home แสดงหนังสือปัจจุบันเท่านั้น. Library แยกเป็นหน้าใหม่. ปุ่ม Back ค้างเปิดตั้งค่าด่วน.\n"
+            if name=="INSTALL-EN.txt":text+="\nHybrid Reader: upper/lower side buttons switch carousel pages; front left/right selects; OK opens; Back returns Home. Home is current book only; Library is separate. Hold Back for quick settings.\n"
+            if name=="CHANGELOG.md":text+="\n## Hybrid Reader\n- Current-book-only home, separate Library, side-button carousel, front-button selection, quiet page indicator.\n- Existing reader, preferences and content data retained.\n"
+        (package/name).write_text(text,encoding="utf-8")
     # Notices from the exact firmware source checkout; no standalone font files.
     lic=docs/"firmware-licenses";lic.mkdir()
-    shutil.copyfile(source_tree/"firmware-source/LICENSE",lic/"MIT.txt")
-    for p in (source_tree/"firmware-source/licenses").iterdir():
+    exact=source_tree if cfg.get("hybrid") else source_tree/"firmware-source"
+    shutil.copyfile(exact/"LICENSE",lic/"MIT.txt")
+    for p in (exact/"licenses").iterdir():
         if p.is_file():shutil.copyfile(p,lic/p.name)
     (docs/"BUILD-INPUTS.json").write_text(json.dumps(dict(firmware_commit=cfg["firmware_commit"],build=cfg["build"],artifacts=records),indent=2)+"\n")
     with (package/"SHA256SUMS.txt").open("w",encoding="utf-8") as f:
         for p in sorted(package.rglob("*")):
-            if p.is_file() and p.name!="SHA256SUMS.txt":
+            if p.is_file() and p!=package/"SHA256SUMS.txt":
                 f.write(f"{sha(p)}  {p.relative_to(package).as_posix()}\n")
-    # Source manifests can share the same name, so verify all files directly
-    # against the final aggregate manifest, excluding only the aggregate itself.
-    final=package/"SHA256SUMS.txt"
-    for line in final.read_text().splitlines():
-        digest,name=line.split("  ",1)
-        if sha(package/name)!=digest:raise ValueError("Final manifest mismatch")
+    verify_manifest(package)
     output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(output,"x",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for p in sorted(package.rglob("*")):
