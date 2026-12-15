@@ -1,0 +1,7 @@
+# Nongjob OS website deployment
+
+Static website in website/, with no tracking and no account required for browsing or the public data-only Starter Pack. The build fetches original Starter Pack and RC97 verification/review from the existing public release, verifies their checksums, and copies them to website-dist/downloads. Visitors download from the website host directly (not GitHub). CI-only evaluation links and source credit are explicitly marked external. Firmware buttons stay disabled pending documented distribution and hardware review. The feedback form creates a local text report; it does not send to a server. A hosted feedback endpoint and moderation require a separate configured service.
+
+Deploy with Vercel: connect the repository, select branch website/nongjob-os, root directory repository root, Framework Preset Other, build command node scripts/build_nongjob_website.mjs, output directory website-dist. vercel.json contains the configuration. Requires Node 18+ and network access to existing public release assets during build. For local testing run the build command and serve website-dist with a static server. Do not advertise a live URL until deployment is confirmed. Custom domain optional. No change to the development branch or firmware code.
+
+Before enabling binary downloads: close documented license/corresponding-source review, attach exact source and notices, verify per-target image and checksums, and confirm model-specific hardware recovery. Do not include third-party Complete Pack or any uncleared binary in static assets.
