@@ -1,0 +1,86 @@
+name: Collect RC97 firmware license evidence
+on:
+  push:
+    branches: [release/xteink-family-preview02]
+    paths:
+      - '.github/workflows/collect-rc97-license-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    if: github.repository == 'nongjob/Nongjob-reader' && github.ref == 'refs/heads/release/xteink-family-preview02'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x3-x4
+            env: gh_release
+          - target: x4c
+            env: x4c-gh_release
+    env:
+      PIO_ENV: ${{ matrix.env }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: e481bbcae2a3a8f7d6ddd40408c7c5bc676d5a24
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Install PlatformIO Core
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Generate and verify built-in Thai UI fonts
+        run: |
+          uv pip install --system "fonttools>=4.62.1" "freetype-py>=2.5.1"
+          python3 lib/EpdFont/scripts/build-thai-ui.py
+          python3 lib/EpdFont/scripts/build-thai-ui.py --verify-only
+
+      - name: Pin pioarduino core inside the platform penv
+        run: |
+          set -euo pipefail
+          pio pkg install -e "$PIO_ENV"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+          ~/.platformio/penv/bin/pio --version
+
+      - name: Rebuild exact RC97 source for evidence
+        run: |
+          set -o pipefail
+          pio run -e "$PIO_ENV" -j1 2>&1 | tee build.log
+      - name: Collect dependency and source inventory
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/SOURCE-COMMIT.txt
+          git submodule status --recursive > evidence/SUBMODULES.txt
+          pio pkg list -e "$PIO_ENV" > evidence/DEPENDENCIES.txt
+          cp platformio.ini LICENSE evidence/
+          cp -R licenses evidence/repository-licenses
+          sha256sum ".pio/build/$PIO_ENV/firmware.bin" > evidence/REBUILT-IMAGE-SHA256.txt
+          cp build.log evidence/
+          echo 'Rebuild evidence only; hash is not asserted equal to the existing RC97 CI artifact. Public distribution review remains open.' > evidence/STATUS.txt
+      - name: Collect installed notices and dependency source references
+        run: python3 scripts/build_release_license.py --env "$PIO_ENV" --output evidence/COMBINED-LICENSE.txt
+      - name: Upload review evidence (no binary or standalone fonts)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: RC97-license-review-${{ matrix.target }}
+          path: evidence/
+          if-no-files-found: warn
