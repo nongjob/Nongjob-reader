@@ -1,6 +1,7 @@
 #include "DailyVerseActivity.h"
 
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalStorage.h>
@@ -12,6 +13,7 @@
 #include <ctime>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -20,6 +22,8 @@
 
 namespace {
 constexpr char BIBLE_FILE_PATH[] = "/bible.txt";
+constexpr char SELECTION_FILE[]="/.crosspoint/daily-verse-v1.json";
+constexpr char SELECTION_TEMP[]="/.crosspoint/daily-verse-v1.tmp";
 
 constexpr const char* BUILTIN_VERSES[] = {
     "สดุดี 23:1 | พระยาห์เวห์ทรงเลี้ยงดูข้าพเจ้าดุจเลี้ยงแกะ ข้าพเจ้าจะไม่ขัดสน | The LORD is my shepherd; I shall not want.",
@@ -300,7 +304,7 @@ void DailyVerseSource::selectInitialVerse() {
           static_cast<uint32_t>(timeinfo.tm_year + 1900) * 512u + static_cast<uint32_t>(timeinfo.tm_yday);
       offset = hashUint32(daySeed) % sdFileSize;
     } else {
-      offset = esp_random() % sdFileSize;
+      offset = 0; // Stable shared fallback until a valid local date is available.
     }
     if (loadSdVerseAt(offset, offset > 0)) {
       return;
@@ -311,14 +315,94 @@ void DailyVerseSource::selectInitialVerse() {
   if (hasValidDate) {
     loadBuiltinVerse(timeinfo.tm_yday % BUILTIN_VERSE_COUNT);
   } else {
-    loadBuiltinVerse(static_cast<int>(esp_random() % static_cast<uint32_t>(BUILTIN_VERSE_COUNT)));
+    loadBuiltinVerse(0);
   }
 }
 
+int DailyVerseSource::dayKey(){
+  time_t now=time(nullptr),rtc;
+  if(halClock.utcNow(rtc)&&rtc>=1704067200)now=rtc;
+  tm t{};if(now<1704067200||!localtime_r(&now,&t))return 0;
+  return (t.tm_year+1900)*512+t.tm_yday;
+}
+int DailyVerseSource::sourceKind()const{
+  return !usingSdFile?0:std::string_view(sourcePath_)==BIBLE_FILE_PATH?1:2;
+}
+const char* DailyVerseSource::modeLabel()const{
+  const bool th=I18N.getLanguage()==Language::TH;
+  switch(mode_){
+    case dailyVerse::Mode::Sleep:return th?"สุ่มเมื่อพักจอ":"Every scripture sleep";
+    case dailyVerse::Mode::Fixed:return th?"ปิด (คงข้อเดิม)":"Off / keep verse";
+    default:return th?"ทุกวัน":"Daily";
+  }
+}
+bool DailyVerseSource::saveCurrent(bool pending){
+  const int kind=sourceKind();
+  JsonDocument d;d["version"]=1;d["mode"]=static_cast<unsigned>(mode_);
+  d["day"]=loadedDay_;d["source"]=kind;d["size"]=kind?sdFileSize:0u;
+  d["offset"]=kind?currentOffset:static_cast<uint32_t>(builtinIndex);
+  d["pending"]=pending;
+  String raw;serializeJson(d,raw);
+  if(d.overflowed()||raw.length()!=measureJson(d)||raw.length()>512||
+     !Storage.ensureDirectoryExists("/.crosspoint")||!Storage.writeFile(SELECTION_TEMP,raw))return false;
+  if(!Storage.replaceFile(SELECTION_TEMP,SELECTION_FILE)){Storage.remove(SELECTION_TEMP);return false;}
+  pendingManual_=pending;return true;
+}
+void DailyVerseSource::loadDaily(bool enteringSleep){
+  initSource();loadedDay_=dayKey();mode_=dailyVerse::Mode::Daily;pendingManual_=false;
+  std::string raw;JsonDocument d;bool restored=false;
+  if(Storage.readFileToString("VRS",SELECTION_FILE,512,raw)&&!deserializeJson(d,raw)&&d["version"]==1){
+    mode_=dailyVerse::mode(d["mode"]|0u);
+    const int savedDay=d["day"]|0,savedSource=d["source"]|-1;
+    const uint32_t size=d["size"]|0u,offset=d["offset"]|UINT32_MAX;
+    const int kind=sourceKind();
+    if(dailyVerse::retain(mode_,savedDay,loadedDay_)&&dailyVerse::compatible(kind,kind?sdFileSize:0u,offset,savedSource,size)){
+      if(kind==0){loadBuiltinVerse(static_cast<int>(offset));restored=true;}
+      else restored=loadSdVerseAt(offset,false)&&usingSdFile&&currentOffset==offset;
+      if(restored)pendingManual_=d["pending"]|false;
+    }
+  }
+  if(!restored)selectInitialVerse();
+  // Only a real sleep render consumes the manual selection or advances it.
+  // Preview and ordinary loads never write or change the chosen verse.
+  if(enteringSleep&&mode_==dailyVerse::Mode::Sleep){
+    if(pendingManual_)saveCurrent(false);
+    else if(dailyVerse::rotateOnSleep(mode_,false,false))randomize(false);
+  }
+}
+bool DailyVerseSource::randomize(bool manual){
+  const auto oldRef=currentRef,oldThai=currentText1,oldEnglish=currentText2;
+  const auto oldOffset=currentOffset,oldNext=nextOffset;
+  const int oldBuiltin=builtinIndex;const bool oldSd=usingSdFile;
+  auto same=[&]{return currentRef==oldRef&&currentText1==oldThai&&currentText2==oldEnglish;};
+  if(usingSdFile){
+    // Bounded attempts; if random lands on the same line, try its successor.
+    for(int i=0;i<4&&same()&&usingSdFile;++i)loadSdRandomVerse();
+    if(same()&&usingSdFile)loadSdVerseAt(oldNext,false);
+  }else{
+    const int step=1+static_cast<int>(esp_random()%(BUILTIN_VERSE_COUNT-1));
+    loadBuiltinVerse(builtinIndex+step);
+  }
+  // Preserve the active source if the card disappeared or the scan failed.
+  if(oldSd&&!usingSdFile){
+    currentRef=oldRef;currentText1=oldThai;currentText2=oldEnglish;currentOffset=oldOffset;nextOffset=oldNext;builtinIndex=oldBuiltin;usingSdFile=oldSd;return false;
+  }
+  if(saveCurrent(manual))return true;
+  currentRef=oldRef;currentText1=oldThai;currentText2=oldEnglish;currentOffset=oldOffset;nextOffset=oldNext;builtinIndex=oldBuiltin;usingSdFile=oldSd;return false;
+}
+bool DailyVerseSource::cycleMode(){
+  const auto previous=mode_;mode_=dailyVerse::next(mode_);
+  if(saveCurrent(true))return true;
+  mode_=previous;return false;
+}
+bool DailyVerseSource::persistSelection(){
+  if(saveCurrent(true))return true;
+  loadDaily();return false;
+}
 void DailyVerseActivity::onEnter() {
   Activity::onEnter();
   loadDaily();
-  page_=0;
+  page_=0;saveFailed_=false;
   requestUpdate();
 }
 
@@ -335,7 +419,7 @@ void DailyVerseActivity::loop() {
     } else {
       loadBuiltinVerse(builtinIndex - 1);
     }
-    page_=0;
+    saveFailed_=!persistSelection();page_=0;
     requestUpdate();
     return;
   }
@@ -347,7 +431,7 @@ void DailyVerseActivity::loop() {
     } else {
       loadBuiltinVerse(builtinIndex + 1);
     }
-    page_=0;
+    saveFailed_=!persistSelection();page_=0;
     requestUpdate();
     return;
   }
@@ -355,15 +439,7 @@ void DailyVerseActivity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if(page_+1<pageCount_){++page_;requestUpdate();return;}
     page_=0;
-    if (usingSdFile) {
-      loadSdRandomVerse();
-    } else {
-      int nextIdx = static_cast<int>(esp_random() % static_cast<uint32_t>(BUILTIN_VERSE_COUNT));
-      if (nextIdx == builtinIndex) {
-        nextIdx = (builtinIndex + 1) % BUILTIN_VERSE_COUNT;
-      }
-      loadBuiltinVerse(nextIdx);
-    }
+    saveFailed_=!randomize();
     requestUpdate();
   }
 }
@@ -401,7 +477,7 @@ void DailyVerseActivity::render(RenderLock&&) {
     y+=line;
   }
   char page[32];snprintf(page,sizeof(page),"%d / %d",page_+1,pageCount_);
-  UITheme::drawCenteredText(renderer,Rect{x,bottom-small,width,small},UI_10_FONT_ID,bottom-small,page);
+  UITheme::drawCenteredText(renderer,Rect{x,bottom-small,width,small},UI_10_FONT_ID,bottom-small,saveFailed_?tr(STR_POCKET_SAVE_ERROR):page);
   const auto labels=mappedInput.mapLabels(tr(STR_BACK),page_+1<pageCount_?tr(STR_NEXT_PAGE):tr(STR_VERSE_RANDOM),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,labels.btn1,labels.btn2,labels.btn3,labels.btn4);
   renderer.displayBuffer();

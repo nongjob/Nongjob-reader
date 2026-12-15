@@ -486,7 +486,7 @@ void renderDashboard(GfxRenderer& renderer,const calmDashboard::Preferences& p,b
     }
   }
   if(const auto slot=frame(Scripture);slot.height){
-    int y=slot.y+5;DailyVerseSource source;source.loadDaily();
+    int y=slot.y+5;DailyVerseSource source;source.loadDaily(!preview);
     cardLine(slot,y,UI_10_FONT_ID,source.reference().empty()?tr(STR_DAILY_VERSE):source.reference());
     const int end=slot.y+slot.height-4;
     const int remain=std::max(0,end-y);
@@ -585,7 +585,7 @@ void drawDaily(GfxRenderer& renderer,const calmDashboard::Preferences& p,bool sc
   else if(p.contentPack==personal::Pack::Tarot){renderer.drawRoundedRect(cx-15,markY,30,39,1,3,true);renderer.drawLine(cx,markY+8,cx,markY+31,true);renderer.drawLine(cx-9,markY+19,cx+9,markY+19,true);}
   else {renderer.drawRect(cx-17,markY+5,34,24);renderer.drawLine(cx,markY+5,cx,markY+29,true);}
   std::string ref,primary,secondary,cardId;
-  if(bible){DailyVerseSource source;source.loadDaily();ref=source.reference();const bool th=I18N.getLanguage()==Language::TH;primary=th?source.thai():source.english();secondary=th?source.english():source.thai();if(primary.empty()){primary=secondary;secondary.clear();}}
+  if(bible){DailyVerseSource source;source.loadDaily(!preview);ref=source.reference();const bool th=I18N.getLanguage()==Language::TH;primary=th?source.thai():source.english();secondary=th?source.english():source.thai();if(primary.empty()){primary=secondary;secondary.clear();}}
   else if(!personal::daily(p.contentPack,ref,primary,&cardId)){ref=personal::packName(p.contentPack);primary=loc("ติดตั้งชุดข้อมูลบน SD Card","Install the content pack on SD Card");}
   int first=markY+49;const int last=f.y+f.h-4*f.line-24;
   if(!bible&&p.contentPack==personal::Pack::Tarot&&last-first>180){const int h=std::min(150,(last-first)/2);if(tarotArt::draw(renderer,cardId,f.x,first,f.w,h))first+=h+8;}

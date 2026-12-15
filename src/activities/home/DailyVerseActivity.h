@@ -4,6 +4,7 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "DailyVerseModel.h"
 
 // Shared SD/built-in verse source for the reader and retained sleep dashboard.
 class DailyVerseSource {
@@ -25,9 +26,21 @@ class DailyVerseSource {
   void loadSdRandomVerse();
   void parseLine(const std::string& line);
   void selectInitialVerse();
+  dailyVerse::Mode mode_=dailyVerse::Mode::Daily;
+  int loadedDay_=0;
+  bool pendingManual_=false;
+  bool saveCurrent(bool pending);
+  int sourceKind()const;
 
  public:
-  void loadDaily() { initSource(); selectInitialVerse(); }
+  void loadDaily(bool enteringSleep=false);
+  bool randomize(bool manual=true);
+  bool cycleMode();
+  bool persistSelection();
+  static int dayKey();
+  int loadedDay()const{return loadedDay_;}
+  dailyVerse::Mode selectionMode()const{return mode_;}
+  const char* modeLabel()const;
   const std::string& reference() const { return currentRef; }
   const std::string& thai() const { return currentText1; }
   const std::string& english() const { return currentText2; }
@@ -35,6 +48,7 @@ class DailyVerseSource {
 
 class DailyVerseActivity final : public Activity, private DailyVerseSource {
   int page_=0, pageCount_=1;
+  bool saveFailed_=false;
  public:
   explicit DailyVerseActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("DailyVerse", renderer, mappedInput) {}

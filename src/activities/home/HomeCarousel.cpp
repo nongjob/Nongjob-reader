@@ -51,7 +51,7 @@ int HomeActivity::carouselCount()const{
   switch(carouselState_.page){
     case Books:return homeActions(hasContinueReading);
     case LibraryPage:return libraryActions(static_cast<int>(recentBooks.size()));
-    case Bible:return contentPack_==personal::Pack::Bible?3:contentPack_==personal::Pack::Quran?5:contentPack_==personal::Pack::Tipitaka?4:3;
+    case Bible:return contentPack_==personal::Pack::Bible?5:contentPack_==personal::Pack::Quran?5:contentPack_==personal::Pack::Tipitaka?4:3;
     case Calendar:return 5;
     case Weather:return 3;
     case Games:return 3;
@@ -69,7 +69,7 @@ const char* HomeActivity::carouselLabel(int row)const{
   switch(carouselState_.page){
     case Books:return hasContinueReading&&row==0?tr(STR_CONTINUE_READING):tr(STR_LIBRARY);
     case LibraryPage:{const int n=recentCount(static_cast<int>(recentBooks.size()));const char* l[]={tr(STR_LIBRARY),tr(STR_BROWSE_FILES),local("รายการโปรด","Favorites")};if(row>=n)return l[row-n];const auto& b=recentBooks[row];return b.title.empty()?b.path.c_str():b.title.c_str();}
-    case Bible:{if(contentPack_==personal::Pack::Bible){const char* l[]={tr(STR_DAILY_VERSE),local("อ่านพระคัมภีร์เต็ม","Read full Bible"),local("เปลี่ยนชุดเนื้อหา","Change content pack")};return l[row];}row=dailyAction(row,carouselCount(),contentPack_==personal::Pack::Bible);if(row<0)return "";if(row==carouselCount()-1)return local("เปลี่ยนชุดเนื้อหา","Change content pack");if(contentPack_!=personal::Pack::Bible){if(row==2)return contentPack_==personal::Pack::Quran?local("คำแปลไทย (EPUB)","Thai translation (EPUB)"):local("คลังบาลี (ไฟล์ EPUB)","Pali library (EPUB files)");if(row==3)return local("คำแปลอังกฤษ (EPUB)","English translation (EPUB)");return row==0?local("เนื้อหาวันนี้","Daily reading"):local("เปิดคลังเนื้อหา","Browse content");}const char* l[]={local("อ่านพระคัมภีร์ต่อ","Continue scripture"),tr(STR_BIBLE_OLD),tr(STR_BIBLE_NEW),tr(STR_DAILY_VERSE),tr(STR_BIBLE_SEARCH),tr(STR_BIBLE_SAVED),tr(STR_BIBLE_PLAN_TRACKER)};return l[row];}
+    case Bible:{if(contentPack_==personal::Pack::Bible){const char* l[]={tr(STR_DAILY_VERSE),local("อ่านพระคัมภีร์เต็ม","Read full Bible"),tr(STR_VERSE_RANDOM),local("สุ่มอัตโนมัติ","Auto verse"),local("เปลี่ยนชุดเนื้อหา","Change content pack")};return l[row];}row=dailyAction(row,carouselCount(),contentPack_==personal::Pack::Bible);if(row<0)return "";if(row==carouselCount()-1)return local("เปลี่ยนชุดเนื้อหา","Change content pack");if(contentPack_!=personal::Pack::Bible){if(row==2)return contentPack_==personal::Pack::Quran?local("คำแปลไทย (EPUB)","Thai translation (EPUB)"):local("คลังบาลี (ไฟล์ EPUB)","Pali library (EPUB files)");if(row==3)return local("คำแปลอังกฤษ (EPUB)","English translation (EPUB)");return row==0?local("เนื้อหาวันนี้","Daily reading"):local("เปิดคลังเนื้อหา","Browse content");}const char* l[]={local("อ่านพระคัมภีร์ต่อ","Continue scripture"),tr(STR_BIBLE_OLD),tr(STR_BIBLE_NEW),tr(STR_DAILY_VERSE),tr(STR_BIBLE_SEARCH),tr(STR_BIBLE_SAVED),tr(STR_BIBLE_PLAN_TRACKER)};return l[row];}
     case Calendar:{const char* l[]={local("ปฏิทินรายเดือน","Monthly calendar"),local("พยากรณ์ 7 วัน","7-day forecast"),local("อัปเดตพยากรณ์","Update forecast"),tr(STR_POCKET_LOCATION),local("รูปแบบปี","Calendar era")};return l[row];}
     case Weather:{const char* l[]={local("พยากรณ์เต็ม","Full forecast"),tr(STR_POCKET_LOCATION),local("อัปเดตพยากรณ์","Update forecast")};return l[row];}
     case Games:{const char* l[]={"Sudoku","Blackjack","Tic Tac Toe"};return l[row];}
@@ -158,7 +158,8 @@ void HomeActivity::activateCarousel(int row){
       if(contentPack_==personal::Pack::Bible){
         if(row==0)activityManager.goToDailyVerse();
         else if(row==1)activityManager.goToBible();
-        else if(row==2)direct(CalmDashboardActivity::Entry::Content);
+        else if(row==2||row==3){RenderLock lock;carouselVerse_.loadDaily();verseReady_=true;verseSaveFailed_=row==2?!carouselVerse_.randomize():!carouselVerse_.cycleMode();requestUpdate();}
+        else if(row==4)direct(CalmDashboardActivity::Entry::Content);
         return;
       }
       row=dailyAction(row,carouselCount(),contentPack_==personal::Pack::Bible);if(row<0)return;
@@ -233,7 +234,7 @@ void HomeActivity::loopCarousel(){
   }else if(mappedInput.wasReleased(B::Left)||mappedInput.wasReleased(B::Right)){
     carouselState_.direction(false,mappedInput.wasReleased(B::Left)?-1:1,carouselCount());
   }else return;
-  if(carouselState_.page==Bible&&contentPack_==personal::Pack::Bible&&!verseReady_){carouselVerse_.loadDaily();verseReady_=true;}
+  if(carouselState_.page==Bible&&contentPack_==personal::Pack::Bible&&(!verseReady_||carouselVerse_.loadedDay()!=DailyVerseSource::dayKey())){carouselVerse_.loadDaily();verseReady_=true;}
   requestUpdate();
 }
 // The renderer only scales down; center the real decoded dimensions rather
@@ -282,7 +283,8 @@ void HomeActivity::renderCarousel(){
     if(y+h<=bottom)UITheme::drawCenteredWrappedText(renderer,Rect{x,y,width,h},font,s,1);
     y+=h+5;
   };
-  const int minRow=std::max(40,lh+12);
+  const bool biblePage=!quick&&p==Bible&&contentPack_==personal::Pack::Bible;
+  const int minRow=biblePage?std::max(30,lh+6):std::max(40,lh+12);
   if(editorial&&!quick&&bottom-y>count*minRow+lh+18){
     renderer.drawLine(x,y,x+width,y,2,true);y+=9;
   }
@@ -364,20 +366,20 @@ void HomeActivity::renderCarousel(){
       }else centered(Storage.exists(path.c_str())?local("ตรวจสอบชุดข้อมูล","Check content files"):local("ติดตั้งชุดข้อมูลบน SD Card","Install content on SD Card"));
     }
   }else if(!quick&&p==Bible){
-    if(!verseReady_){carouselVerse_.loadDaily();verseReady_=true;}
-    centered(tr(STR_DAILY_VERSE));
+    if(!verseReady_||carouselVerse_.loadedDay()!=DailyVerseSource::dayKey()){carouselVerse_.loadDaily();verseReady_=true;}
+    centered(verseSaveFailed_?tr(STR_POCKET_SAVE_ERROR):tr(STR_DAILY_VERSE));
     centered(carouselVerse_.reference().c_str(),UI_12_FONT_ID);
-    const int n=bilingualLines(bottom-y,lh+5,minRow);
+    const int n=dailyVerse::previewLines(bottom-y,lh+5,minRow,count);
     if(n>0){
       auto preview=[&](const std::string& text,const char* missing){
         const auto lines=renderer.wrappedText(UI_12_FONT_ID,text.empty()?missing:text.c_str(),width-14,n);
         for(const auto& line:lines)centered(line.c_str(),UI_12_FONT_ID);
       };
       preview(carouselVerse_.thai(),local("ไม่มีคำแปลไทย","Thai unavailable"));
-      if(bottom-y>3*minRow+lh+8){renderer.drawLine(x+width/3,y,x+2*width/3,y,true);y+=8;}
+      if(bottom-y>count*minRow+lh+8){renderer.drawLine(x+width/3,y,x+2*width/3,y,true);y+=8;}
       preview(carouselVerse_.english(),local("ไม่มีคำแปลอังกฤษ","English unavailable"));
     }
-    y=std::max(y,bottom-3*minRow);
+    y=std::max(y,bottom-count*minRow);
   }else if(!quick&&p==Calendar){
     tm today{};char buf[112];
     if(dateNow(today)){
@@ -468,7 +470,7 @@ void HomeActivity::renderCarousel(){
         if((p==LibraryPage&&idx==n)||(p==Books&&(!hasContinueReading||idx==1)))renderer.drawIcon(LibraryIcon,ix,iy,32);
         else if(p==LibraryPage&&idx==n+1)renderer.drawIcon(FolderIcon,ix,iy,32);
         else companionMenu::icon(renderer,p==LibraryPage&&idx==n+2?Icon::Bookmark:Icon::Book,ix,iy);
-      }else if(p==Bible){const int action=contentPack_==personal::Pack::Bible?i:dailyAction(i,count,false);if(action==count-1)renderer.drawIcon(Settings2Icon,ix,iy,32);else companionMenu::icon(renderer,contentPack_==personal::Pack::Bible&&action==4?Icon::Search:contentPack_==personal::Pack::Bible&&action==5?Icon::Bookmark:contentPack_==personal::Pack::Bible&&action==6?Icon::Calendar:Icon::Book,ix,iy);}
+      }else if(p==Bible){if(biblePage&&i==2)companionMenu::icon(renderer,Icon::Refresh,ix,iy);else if(biblePage&&i==3)companionMenu::icon(renderer,Icon::Calendar,ix,iy);else{const int action=contentPack_==personal::Pack::Bible?i:dailyAction(i,count,false);if(action==count-1)renderer.drawIcon(Settings2Icon,ix,iy,32);else companionMenu::icon(renderer,contentPack_==personal::Pack::Bible&&action==4?Icon::Search:contentPack_==personal::Pack::Bible&&action==5?Icon::Bookmark:contentPack_==personal::Pack::Bible&&action==6?Icon::Calendar:Icon::Book,ix,iy);}}
       else if(p==Calendar)companionMenu::icon(renderer,i==0?Icon::Calendar:i==3?Icon::Location:Icon::Weather,ix,iy);
       else if(p==Weather)companionMenu::icon(renderer,i==1?Icon::Location:Icon::Weather,ix,iy);
       else if(p==Games)companionMenu::icon(renderer,i==0?Icon::Grid:i==1?Icon::Cards:Icon::Game,ix,iy);
@@ -480,6 +482,7 @@ void HomeActivity::renderCarousel(){
     }
     const int tx=x+(drawGlyph?55:14);
     std::string text=carouselLabel(i);
+    if(biblePage&&i==3){text+=": ";text+=carouselVerse_.modeLabel();}
     if(carouselState_.quick&&i==0)text+=SETTINGS.screenInverted?"  ON":"  OFF";
     if(carouselState_.quick&&i==9&&!quickNotice_.empty())text=quickNotice_;
     if(!quick&&p==Calendar&&i==4)text=dualEra_?"BE + CE":calendarBE_?"BE":"CE";

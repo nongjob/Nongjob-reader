@@ -39,6 +39,7 @@ class HomeActivity final : public Activity {
   bool calendarBE_=false,dualEra_=true;
   personal::Pack contentPack_=personal::Pack::Bible;
   std::string weatherNotice_,quickNotice_;
+  bool verseSaveFailed_=false;
   void updateCarouselWeather();
   int bookOption_=-1,bookOptionRow_=0;
   bool bookFavorite_=false,bookOptionFailed_=false;

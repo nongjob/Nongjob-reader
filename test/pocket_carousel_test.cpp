@@ -2,9 +2,19 @@
 #include "../src/activities/settings/PublicReadyModel.h"
 #include "../src/activities/home/PocketCarouselModel.h"
 #include <cassert>
+#include "../src/activities/home/DailyVerseModel.h"
 #include "../src/activities/home/PersonalModel.h"
 int main(){
   using namespace pocketCarousel;
+  using dailyVerse::Mode;
+  assert(dailyVerse::next(Mode::Daily)==Mode::Sleep&&dailyVerse::next(Mode::Sleep)==Mode::Fixed&&dailyVerse::next(Mode::Fixed)==Mode::Daily);
+  assert(dailyVerse::mode(99)==Mode::Daily);
+  assert(dailyVerse::retain(Mode::Daily,123,123)&&!dailyVerse::retain(Mode::Daily,123,124));
+  assert(dailyVerse::retain(Mode::Daily,123,0)&&dailyVerse::retain(Mode::Fixed,123,124)&&dailyVerse::retain(Mode::Sleep,123,124));
+  assert(dailyVerse::rotateOnSleep(Mode::Sleep,false,false)&&!dailyVerse::rotateOnSleep(Mode::Sleep,true,false)&&!dailyVerse::rotateOnSleep(Mode::Sleep,false,true)&&!dailyVerse::rotateOnSleep(Mode::Daily,false,false));
+  assert(dailyVerse::compatible(1,100,99,1,100)&&!dailyVerse::compatible(1,100,100,1,100)&&!dailyVerse::compatible(1,100,1,2,100)&&!dailyVerse::compatible(1,100,1,1,101));
+  assert(dailyVerse::compatible(0,0,9,0,0)&&!dailyVerse::compatible(0,0,10,0,0));
+  for(int h=0;h<800;++h){const int n=dailyVerse::previewLines(h,24,34,5);assert(n==0||n*48+170+14<=h);}
   assert(jumpRow(0,-1,78)==0&&jumpRow(0,1,78)==10&&jumpRow(75,1,78)==77&&jumpRow(12,-1,78)==2&&jumpRow(0,1,0)==0);
   bool seen[23]{};for(int a:personalMenu::order){assert(a>=0&&a<23&&!seen[a]);seen[a]=true;}
   assert(personalMenu::action(0)==0&&personalMenu::action(1)==19&&personalMenu::action(2)==17&&personalMenu::action(-1)==-1&&personalMenu::action(23)==-1);
