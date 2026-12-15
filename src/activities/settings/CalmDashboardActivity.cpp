@@ -150,7 +150,7 @@ void CalmDashboardActivity::render(RenderLock&&){
   if(preview_){smartSleep::renderPreview(renderer,prefs_);renderer.displayBuffer();return;}
   renderer.clearScreen();
   const auto& m=UITheme::getInstance().getMetrics();const auto area=UITheme::getInstance().getContentArea(renderer);
-  const int lh=renderer.getLineHeight(UI_10_FONT_ID),body=renderer.getLineHeight(UI_12_FONT_ID),rh=body+16;
+  const int lh=renderer.getLineHeight(UI_10_FONT_ID),body=renderer.getLineHeight(UI_12_FONT_ID),rh=2*body+10;
   const int top=m.topPadding+m.headerHeight+m.verticalSpacing,bottom=area.y+area.height-m.buttonHintsHeight-lh-12;
   const bool th=I18N.getLanguage()==Language::TH;
   const char* groups[]={th?"ทั่วไป":"General",th?"หน้าหลัก":"Home screen",th?"หน้าพักจอและวิดเจ็ต":"Sleep & widgets"};
@@ -197,12 +197,8 @@ void CalmDashboardActivity::render(RenderLock&&){
     else if(action>=9&&action<=11){text+=": ";text+=action==9?yes(prefs_.dark):action==10?(prefs_.buddhist?"BE":"CE"):yes(prefs_.home);}
     else if(action==13){text+=": ";text+=yes(prefs_.has(calmDashboard::Cover));}
     else if(action==14){const char* names[]={tr(STR_CALM_SYSTEM),tr(STR_CALM_MINIMAL),tr(STR_CALM_CARDS),tr(STR_CALM_COVER_FOCUS)};text+=": ";text+=names[static_cast<unsigned>(prefs_.menuTheme)];}
-    const int y=top+(i-first)*rh;const bool active=i==selected_;
-    if(active)renderer.drawRoundedRect(area.x+6,y,area.width-12,rh-3,2,5,true);
-    if(active)renderer.fillRect(area.x+10,y+6,3,rh-14,true);
-    const auto clipped=renderer.truncatedText(UI_12_FONT_ID,text.c_str(),area.width-38);
-    renderer.drawText(UI_12_FONT_ID,area.x+20,y+(rh-body)/2,clipped.c_str(),true,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
-    renderer.drawLine(area.x+8,y+rh-1,area.x+area.width-8,y+rh-1,true);
+    const int y=top+(i-first)*rh;
+    companionMenu::textRow(renderer,area.x+6,y,area.width-12,rh,i==selected_,text.c_str());
   }
   renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,failed_?tr(STR_POCKET_SAVE_ERROR):tr(STR_CALM_SLEEP_HINT));
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));

@@ -46,7 +46,7 @@ bool dateNow(tm& t){
 int HomeActivity::carouselCount()const{
   using namespace pocketCarousel;
   if(carouselState_.chooser)return carouselState_.pageCount();
-  if(carouselState_.quick)return 6;
+  if(carouselState_.quick)return 8;
   switch(carouselState_.page){
     case Books:return hasContinueReading?4:3;
     case Bible:return contentPack_==personal::Pack::Bible?8:contentPack_==personal::Pack::Quran?5:contentPack_==personal::Pack::Tipitaka?4:3;
@@ -61,7 +61,7 @@ const char* HomeActivity::carouselLabel(int row)const{
   using namespace pocketCarousel;
   if(carouselState_.chooser)return title(carouselState_.pageAt(row));
   if(carouselState_.quick){
-    const char* labels[]={local("โหมดกลางคืน","Night mode"),local("รีเฟรชจอ","Refresh display"),tr(STR_CAT_READER),tr(STR_FILE_TRANSFER),tr(STR_CALM_SETTINGS),tr(STR_SETTINGS_TITLE)};
+    const char* labels[]={local("โหมดกลางคืน","Night mode"),local("รีเฟรชจอ","Refresh display"),tr(STR_CAT_READER),tr(STR_FILE_TRANSFER),local("ธีม","Themes"),local("หน้าพักจอ","Screensavers"),local("ชุดเนื้อหา","Content packs"),tr(STR_SETTINGS_TITLE)};
     return labels[row];
   }
   switch(carouselState_.page){
@@ -120,8 +120,10 @@ void HomeActivity::activateCarousel(int row){
       case 1:{RenderLock lock;forceCarouselRefresh_=true;}requestUpdate();return;
       case 2:activityManager.goToSettings(SettingsSection::Reader);return;
       case 3:onFileTransferOpen();return;
-      case 4:theme();return;
-      case 5:onSettingsOpen();return;
+      case 4:direct(CalmDashboardActivity::Entry::Themes);return;
+      case 5:direct(CalmDashboardActivity::Entry::Screensavers);return;
+      case 6:direct(CalmDashboardActivity::Entry::Content);return;
+      case 7:onSettingsOpen();return;
     }
   }
   switch(carouselState_.page){
@@ -147,7 +149,7 @@ void HomeActivity::activateCarousel(int row){
       if(row<=2){if(auto a=makeUniqueNoThrow<BibleNavigationActivity>(renderer,mappedInput,row==0?0:row,row==0))startActivityForResult(std::move(a),nullptr);}
       else if(row==3)activityManager.goToDailyVerse();
       else if(row==4||row==5){if(auto a=makeUniqueNoThrow<BibleSearchActivity>(renderer,mappedInput,row==5))startActivityForResult(std::move(a),nullptr);}
-      else onDailyVerseOpen(); // full legacy Bible menu retains all plans, journal and tracker
+      else if(auto a=makeUniqueNoThrow<BiblePlanActivity>(renderer,mappedInput))startActivityForResult(std::move(a),nullptr);
       return;
     case Calendar:
       if(row==0)pocket(1);
@@ -177,6 +179,10 @@ void HomeActivity::activateCarousel(int row){
 void HomeActivity::loopCarousel(){
   using B=MappedInputManager::Button;using namespace pocketCarousel;
   // Keep long press handling isolated from readers and subactivities.
+  if(mappedInput.wasLongPressed(B::Back,700)){
+    {RenderLock lock;if(carouselState_.quick)carouselState_.back();else carouselState_.openQuick();}
+    requestUpdate();return;
+  }
   if(mappedInput.wasLongPressed(B::Right,700)){
     {RenderLock lock;carouselState_.openChooser();}requestUpdate();return;
   }
@@ -411,7 +417,7 @@ void HomeActivity::renderCarousel(){
   // Localized page strip + current position. Keep control hints separate
   // from the hardware front-button labels (which are remappable).
   const char* tabs[]={local("หนังสือ","BOOKS"),local("รายวัน","DAILY"),local("วันนี้","TODAY"),local("อากาศ","SKY"),local("เกม","PLAY"),local("เครื่องมือ","TOOLS")};
-  const auto tip=chooser?local("ขึ้นลง เลือกหน้า | OK เปิด","Up/down: page | OK: open"):quick?local("ขึ้นลง เลือก | OK เปิด","Up/down: select | OK: open"):local("ซ้ายขวา เปลี่ยนหน้า | ขึ้นลง เลือก","Left/right: pages | Up/down: select");
+  const auto tip=chooser?local("ขึ้นลง เลือกหน้า | OK เปิด","Up/down: page | OK: open"):quick?local("ขึ้นลง เลือก | OK เปิด","Up/down: select | OK: open"):local("ซ้ายขวา เปลี่ยนหน้า | Back ค้าง: ตั้งค่าด่วน","L/R: tabs | Hold Back: quick settings");
   UITheme::drawCenteredWrappedText(renderer,Rect{x,footer-small-8,width,small+2},UI_10_FONT_ID,tip,1);
   renderer.drawLine(x,footer-4,x+width,footer-4,true);
   for(int i=0;i<carouselState_.pageCount();++i){

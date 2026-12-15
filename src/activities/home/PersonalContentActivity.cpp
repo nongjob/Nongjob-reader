@@ -1,6 +1,7 @@
 #include "PersonalContentActivity.h"
 #include "PocketCarouselModel.h"
 #include "TarotArt.h"
+#include "CompanionMenuUi.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include <I18n.h>
@@ -24,6 +25,11 @@ void PersonalContentActivity::loop(){
   if(mappedInput.wasReleased(B::Back)){
     if(!reading_||daily_){finish();return;}
     RenderLock lock;reading_=false;text_.clear();error_=false;requestUpdate();return;
+  }
+  if(!reading_&&!error_&&!daily_&&count_>0){
+    const bool back10=mappedInput.wasLongPressed(B::Left,700);
+    const bool next10=!back10&&mappedInput.wasLongPressed(B::Right,700);
+    if(back10||next10){RenderLock lock;selected_=pocketCarousel::jumpRow(selected_,back10?-1:1,count_);requestUpdate();return;}
   }
   const bool prev=mappedInput.wasReleased(B::Left)||mappedInput.wasReleased(B::Up);
   const bool next=mappedInput.wasReleased(B::Right)||mappedInput.wasReleased(B::Down);
@@ -66,7 +72,7 @@ void PersonalContentActivity::render(RenderLock&&){
     for(int i=page_*per;i<static_cast<int>(lines.size())&&i<(page_+1)*per&&y+lh<=end;++i,y+=line)renderer.drawText(UI_12_FONT_ID,x,y,lines[i].c_str());
     char pos[32];snprintf(pos,sizeof(pos),"%d / %d",page_+1,pages_);renderer.drawCenteredText(UI_10_FONT_ID,end+3,pos);
   }else{
-    const auto rows=pocketCarousel::Rows::make(end-y,count_,selected_,58,lh+10);
+    const auto rows=pocketCarousel::Rows::make(end-y,count_,selected_,64,2*lh+8);
     if(rows.count>0&&(windowFirst_!=rows.first||static_cast<int>(entries_.size())!=std::min(24,rows.count))){
       if(!personal::loadWindow(pack_,rows.first,std::min(24,rows.count),entries_)){
         error_=true;windowFirst_=-1;
@@ -77,10 +83,10 @@ void PersonalContentActivity::render(RenderLock&&){
       windowFirst_=rows.first;
     }
     for(int i=rows.first;i<rows.first+static_cast<int>(entries_.size());++i,y+=rows.height){
-      const bool active=i==selected_;if(active)renderer.fillRect(x,y,w,rows.height-2,true);
-      UITheme::drawCenteredWrappedText(renderer,Rect{x+8,y,w-16,rows.height-2},UI_12_FONT_ID,entries_[i-windowFirst_].label.c_str(),2,!active);
+      companionMenu::textRow(renderer,x,y,w,rows.height,i==selected_,entries_[i-windowFirst_].label.c_str());
     }
-    const auto pos=std::to_string(selected_+1)+"/"+std::to_string(count_);renderer.drawCenteredText(UI_10_FONT_ID,end+3,pos.c_str());
+    const auto pos=std::to_string(selected_+1)+"/"+std::to_string(count_)+(count_>10?loc(" | กดซ้ายขวาค้าง ข้าม 10"," | Hold L/R: jump 10"):"");
+    UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2,w,small+4},UI_10_FONT_ID,pos.c_str(),1);
   }
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),reading_&&!error_?"":tr(STR_SELECT),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();

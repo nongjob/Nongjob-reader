@@ -5,6 +5,7 @@
 #include "../src/activities/home/PersonalModel.h"
 int main(){
   using namespace pocketCarousel;
+  assert(jumpRow(0,-1,78)==0&&jumpRow(0,1,78)==10&&jumpRow(75,1,78)==77&&jumpRow(12,-1,78)==2&&jumpRow(0,1,0)==0);
   bool seen[23]{};for(int a:personalMenu::order){assert(a>=0&&a<23&&!seen[a]);seen[a]=true;}
   assert(personalMenu::action(0)==0&&personalMenu::action(1)==19&&personalMenu::action(2)==17&&personalMenu::action(-1)==-1&&personalMenu::action(23)==-1);
   bool grouped[23]{};

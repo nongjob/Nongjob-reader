@@ -5,6 +5,7 @@
 #include "activities/boot_sleep/SmartSleepDashboard.h"
 #include "activities/home/PersonalContent.h"
 #include "activities/home/PocketCarouselModel.h"
+#include "activities/home/CompanionMenuUi.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include <Arduino.h>
@@ -131,14 +132,13 @@ void PublicReadyActivity::render(RenderLock&&){
   GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),title,nullptr,false);
   if(view_==View::Health)renderHealth();
   else if(view_==View::Help||view_==View::Recovery){
-    const char* text=view_==View::Help?loc("ซ้ายขวา เปลี่ยนหน้า\nขึ้นลง เลือกเมนู\nOK เปิดรายการ\nกดขวาค้าง เลือกหน้า\nกด OK ค้าง อ่านต่อ\nเพิ่มหนังสือลง SD Card\nสำรอง SD ก่อนอัปเดต","Left/right: switch pages\nUp/down: select\nOK: open\nHold right: page chooser\nHold OK: resume reading\nCopy books to SD\nBack up SD before updating"):armed_?loc("กด OK อีกครั้งเพื่อคืนค่าเฉพาะ Personal Edition\nหนังสือและตำแหน่งอ่านจะไม่ถูกลบ\nBack ยกเลิก","Press OK again to reset Personal Edition preferences only. Books and reading positions are kept. Back cancels."):loc("คืนค่าหน้าหลักและหน้าพักจอเป็นแบบพื้นฐาน\nไม่ลบหนังสือหรือข้อมูลศาสนา\nOK ดำเนินการ","Reset personal home and sleep preferences only. No books or content are deleted. OK to continue.");
+    const char* text=view_==View::Help?loc("ซ้ายขวา เปลี่ยนหน้า\nขึ้นลง เลือกเมนู\nOK เปิดรายการ\nกดขวาค้าง เลือกหน้า\nกด Back ค้าง ตั้งค่าด่วน\nกด OK ค้าง อ่านต่อ\nเพิ่มหนังสือลง SD Card\nสำรอง SD ก่อนอัปเดต","Left/right: switch pages\nUp/down: select\nOK: open\nHold right: page chooser\nHold Back: quick settings\nHold OK: resume reading\nCopy books to SD\nBack up SD before updating"):armed_?loc("กด OK อีกครั้งเพื่อคืนค่าเฉพาะ Personal Edition\nหนังสือและตำแหน่งอ่านจะไม่ถูกลบ\nBack ยกเลิก","Press OK again to reset Personal Edition preferences only. Books and reading positions are kept. Back cancels."):loc("คืนค่าหน้าหลักและหน้าพักจอเป็นแบบพื้นฐาน\nไม่ลบหนังสือหรือข้อมูลศาสนา\nOK ดำเนินการ","Reset personal home and sleep preferences only. No books or content are deleted. OK to continue.");
     UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,std::max(lh,end-y)},UI_12_FONT_ID,text,std::max(1,(end-y)/std::max(1,lh)));
   }else{
     const char* menu[]={loc("ภาษา","Language"),loc("เขตเวลา","Timezone"),loc("รูปแบบการใช้งาน","Usage profile"),loc("ตรวจสุขภาพเครื่อง","Device health"),loc("วิธีใช้งาน","Quick guide"),loc("กู้คืนการตั้งค่าส่วนตัว","Reset personal settings"),loc("เริ่มอ่าน / ออกจากเมนู","Start reading / Done")};
     const int n=view_==View::Profile?4:7;const auto rows=pocketCarousel::Rows::make(end-y,n,selected_,62,lh+10);
     for(int i=rows.first;i<rows.first+rows.count;++i,y+=rows.height){
-      const bool active=i==selected_;if(active)renderer.fillRect(x,y,w,rows.height-3,true);
-      UITheme::drawCenteredWrappedText(renderer,Rect{x+8,y,w-16,rows.height-3},UI_12_FONT_ID,view_==View::Profile?profileName(i):menu[i],2,!active);
+      companionMenu::textRow(renderer,x,y,w,rows.height,i==selected_,view_==View::Profile?profileName(i):menu[i]);
     }
     UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2,w,2*sm},UI_10_FONT_ID,failed_?loc("บันทึกไม่ได้ | OK ลองใหม่ / Back ออก","Save failed | OK retry / Back exit"):first_?loc("ตั้งค่าหรือกด Back เพื่อข้าม","Set up or press Back to skip"):loc("ไม่ลบไฟล์หนังสือ","Book files are preserved"),2);
   }

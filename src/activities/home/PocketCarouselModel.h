@@ -59,5 +59,9 @@ constexpr int dailyAction(int row,int count,bool bible){
   if(bible){constexpr int map[]={0,3,7,1,2,4,5,6};return count==8?map[row]:-1;}
   return row==1?count-1:row>=2?row-1:0;
 }
+// Fast list jumps never wrap across the beginning/end.
+constexpr int jumpRow(int selected,int direction,int count,int step=10){
+  return count<=0?0:std::clamp(std::clamp(selected,0,count-1)+(direction<0?-step:step),0,count-1);
+}
 inline constexpr int shiftMonth(int serial,int direction){return std::clamp(serial+direction,2000*12,2100*12-1);}
 }

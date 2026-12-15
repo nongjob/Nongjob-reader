@@ -56,4 +56,16 @@ inline void row(GfxRenderer& r,int x,int y,int w,int h,calmDashboard::MenuTheme 
   const int ax=x+w-12,ay=y+h/2;
   r.drawLine(ax-4,ay-5,ax+1,ay,true);r.drawLine(ax+1,ay,ax-4,ay+5,true);
 }
+// Shared text-only list styling for settings, content and support.
+inline void textRow(GfxRenderer& r,int x,int y,int w,int h,bool active,const char* label,int lines=2){
+  if(w<44||h<16)return;
+  if(active){r.drawRoundedRect(x,y+1,w,h-3,2,5,true);if(h>18)r.fillRect(x+5,y+6,3,h-14,true);}
+  else r.drawLine(x+8,y+h-1,x+w-8,y+h-1,true);
+  const int body=r.getLineHeight(UI_12_FONT_ID);
+  const int n=std::max(1,std::min(lines,(h-6)/std::max(1,body)));
+  const auto text=r.wrappedText(UI_12_FONT_ID,label,w-30,n);
+  const int top=y+std::max(2,(h-static_cast<int>(text.size())*body)/2);
+  for(int i=0;i<static_cast<int>(text.size())&&i<n;++i)
+    r.drawText(UI_12_FONT_ID,x+14,top+i*body,text[i].c_str(),true,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
+}
 } // namespace companionMenu

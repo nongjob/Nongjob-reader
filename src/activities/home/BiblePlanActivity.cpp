@@ -7,10 +7,13 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
+#include "CompanionMenuUi.h"
 
 namespace {
 constexpr const char* PATHS[]={"/.crosspoint/bible-plan30-days.txt","/.crosspoint/bible-plan90-days.txt","/.crosspoint/bible-plan365-days.txt"};
 constexpr const char* BOOKS[]={"/bible/plan30.epub","/bible/plan90.epub","/bible/plan365.epub"};
+constexpr const char* EXPANDED[]={"/bible/kjv-v1/plan30.epub","/bible/kjv-v1/plan90.epub","/bible/kjv-v1/plan365.epub"};
+const char* bookPath(int p){return Storage.exists(BOOKS[p])?BOOKS[p]:EXPANDED[p];}
 }
 void BiblePlanActivity::onEnter(){Activity::onEnter();requestUpdate();}
 void BiblePlanActivity::openPlan(){
@@ -21,11 +24,11 @@ void BiblePlanActivity::openPlan(){
     readable_=Storage.readFileToString("BPL",PATHS[plan_],365,raw)&&progress_.load(raw);
   }
   day_=progress_.next();
-  epubPercent_=Storage.exists(BOOKS[plan_])?loadBookProgress(BOOKS[plan_]):-1;
+  epubPercent_=Storage.exists(bookPath(plan_))?loadBookProgress(bookPath(plan_)):-1;
   choosing_=false;requestUpdate();
 }
 void BiblePlanActivity::markDay(){
-  if(!readable_||!Storage.exists(BOOKS[plan_]))return;
+  if(!readable_||!Storage.exists(bookPath(plan_)))return;
   auto candidate=progress_;
   const bool undo=candidate.done(day_);
   if(!(undo?candidate.unmark(day_):candidate.mark(day_)))return;
@@ -41,6 +44,11 @@ void BiblePlanActivity::loop(){
   if(mappedInput.wasReleased(B::Back)){
     if(choosing_){finish();return;}
     choosing_=true;requestUpdate();return;
+  }
+  if(mappedInput.wasLongPressed(B::Confirm,700)){
+    const auto path=bookPath(plan_);
+    if(Storage.exists(path)){onSelectBook(path);return;}
+    failed_=true;requestUpdate();return;
   }
   if(mappedInput.wasReleased(B::Confirm)){
     if(choosing_)openPlan();else markDay();
@@ -69,13 +77,11 @@ void BiblePlanActivity::render(RenderLock&&){
   };
   if(choosing_){
     const char* labels[]={tr(STR_BIBLE_PLAN30),tr(STR_BIBLE_PLAN90),tr(STR_BIBLE_PLAN365)};
-    for(int i=0;i<3&&y+lh+12<=bottom;++i){
-      const bool active=i==plan_;
-      if(active)renderer.fillRect(area.x+10,y,area.width-20,lh+12,true);
-      else renderer.drawRect(area.x+10,y,area.width-20,lh+12);
-      UITheme::drawCenteredWrappedText(renderer,Rect{area.x+14,y,area.width-28,lh+12},UI_10_FONT_ID,labels[i],1,!active);
-      y+=lh+18;
+    const int rh=renderer.getLineHeight(UI_12_FONT_ID)*2+12;
+    for(int i=0;i<3&&y+rh<=bottom;++i){
+      companionMenu::textRow(renderer,area.x+10,y,area.width-20,rh,i==plan_,labels[i]);y+=rh;
     }
+    if(failed_)center(tr(STR_BIBLE_MISSING));
   }else if(!readable_){
     center(tr(STR_BIBLE_PLAN_DATA_ERROR));
   }else{
@@ -84,7 +90,7 @@ void BiblePlanActivity::render(RenderLock&&){
     center(tr(STR_BIBLE_PLAN_MANUAL));
     snprintf(buf,sizeof(buf),"%s %d / %d",tr(STR_BIBLE_PLAN_DAY),day_+1,progress_.days);center(buf);
     center(progress_.done(day_)?tr(STR_BIBLE_PLAN_MARKED):tr(STR_BIBLE_PLAN_UNMARKED));
-    if(!Storage.exists(BOOKS[plan_]))center(tr(STR_BIBLE_MISSING));
+    if(!Storage.exists(bookPath(plan_)))center(tr(STR_BIBLE_MISSING));
     if(failed_)center(tr(STR_BIBLE_SAVE_FAILED));
     const int width=area.width-40;
     if(width>2&&y+12<=bottom){
@@ -93,6 +99,7 @@ void BiblePlanActivity::render(RenderLock&&){
       if(fill>0)renderer.fillRect(area.x+21,y+1,fill,10,true);
     }
   }
+  center(I18N.getLanguage()==Language::TH?"กด OK ค้าง เพื่อเปิดหนังสือแผนอ่าน":"Hold OK to open plan book");
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),choosing_?tr(STR_SELECT):(progress_.done(day_)?tr(STR_SELECT):tr(STR_BIBLE_PLAN_MARK)),tr(STR_DIR_LEFT),tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer();
