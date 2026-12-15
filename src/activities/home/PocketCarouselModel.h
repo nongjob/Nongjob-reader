@@ -43,5 +43,21 @@ struct Rows {
     return {std::clamp(selected-count/2,0,total-count),count,height};
   }
 };
+struct Tiles {
+  int first=0,count=0,columns=0,height=0;
+  static constexpr Tiles make(int available,int width,int total,int selected,int preferred,int minimum){
+    if(available<=0||width<=0||total<=0||minimum<=0)return {};
+    const int columns=width>=240?2:1;
+    const int lines=(total+columns-1)/columns;
+    const auto rows=Rows::make(available,lines,std::clamp(selected,0,total-1)/columns,preferred,minimum);
+    const int first=rows.first*columns;
+    return {first,std::min(total-first,rows.count*columns),columns,rows.height};
+  }
+};
+constexpr int dailyAction(int row,int count,bool bible){
+  if(row<0||row>=count||count<3)return -1;
+  if(bible){constexpr int map[]={0,3,7,1,2,4,5,6};return count==8?map[row]:-1;}
+  return row==1?count-1:row>=2?row-1:0;
+}
 inline constexpr int shiftMonth(int serial,int direction){return std::clamp(serial+direction,2000*12,2100*12-1);}
 }

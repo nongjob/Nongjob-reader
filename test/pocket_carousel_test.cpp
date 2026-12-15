@@ -7,6 +7,11 @@ int main(){
   using namespace pocketCarousel;
   bool seen[23]{};for(int a:personalMenu::order){assert(a>=0&&a<23&&!seen[a]);seen[a]=true;}
   assert(personalMenu::action(0)==0&&personalMenu::action(1)==19&&personalMenu::action(2)==17&&personalMenu::action(-1)==-1&&personalMenu::action(23)==-1);
+  bool grouped[23]{};
+  for(int g=0;g<3;++g)for(int i=0;i<personalMenu::groupCount(g);++i){int a=personalMenu::groupAction(g,i);assert(a>=0&&a<23&&!grouped[a]);grouped[a]=true;}
+  for(bool v:grouped)assert(v);
+  for(int n:{3,4,5,8}){bool used[8]{};for(int i=0;i<n;++i){int a=dailyAction(i,n,n==8);assert(a>=0&&a<n&&!used[a]);used[a]=true;}assert(dailyAction(-1,n,n==8)==-1);}
+  for(int h=1;h<=700;h+=7)for(int w:{180,240,400})for(int n=1;n<=12;++n)for(int i=0;i<n;++i){auto t=Tiles::make(h,w,n,i,96,68);assert(t.columns>=1&&t.count>0&&t.first<=i&&i<t.first+t.count&&t.first+t.count<=n);assert(((t.count+t.columns-1)/t.columns)*t.height<=h);}
   State s;assert(s.page==Books&&s.row(4)==0);
   s.stepRow(1,4);s.stepPage(1);assert(s.page==Bible&&s.row(7)==0);
   s.stepPage(-1);assert(s.page==Books&&s.row(4)==1);

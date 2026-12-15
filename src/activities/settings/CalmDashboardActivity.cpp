@@ -12,7 +12,7 @@
 #include <Memory.h>
 
 namespace {
-constexpr int count=static_cast<int>(personalMenu::order.size());
+
 constexpr int sleepCount=static_cast<int>(personal::SleepStyle::Count),verseCount=static_cast<int>(personal::VerseStyle::Count),studioCount=sleepCount+verseCount;
 const char* studioName(int n){return n<sleepCount?smartSleep::sleepStyleName(static_cast<personal::SleepStyle>(n)):smartSleep::verseStyleName(static_cast<personal::VerseStyle>(n-sleepCount));}
 using Style=calmDashboard::CarouselStyle;
@@ -67,7 +67,7 @@ void CalmDashboardActivity::applyPack(){
   requestUpdate();
 }
 void CalmDashboardActivity::change(){
-  const int action=personalMenu::action(selected_);if(action<0)return;
+  const int action=personalMenu::groupAction(group_,selected_);if(action<0)return;
   if(action==21){if(auto a=makeUniqueNoThrow<PublicReadyActivity>(renderer,mappedInput))startActivityForResult(std::move(a),[this](const ActivityResult&){prefs_=smartSleep::loadPreferences();requestUpdate();});return;}
   if(action==12){preview_=true;requestUpdate();return;}
   if(action==19){openStudioPicker();requestUpdate();return;}
@@ -131,7 +131,14 @@ void CalmDashboardActivity::loop(){
     if(mappedInput.wasReleased(B::Back)||mappedInput.wasReleased(B::Confirm)){preview_=false;requestUpdate();}
     return;
   }
-  if(mappedInput.wasReleased(B::Back)){finish();return;}
+  if(mappedInput.wasReleased(B::Back)){if(group_>=0){group_=-1;requestUpdate();return;}finish();return;}
+  if(group_<0){
+    if(mappedInput.wasReleased(B::Confirm)){group_=groupSelected_;selected_=0;requestUpdate();return;}
+    if(mappedInput.wasReleased(B::NavPrevious)){groupSelected_=(groupSelected_+2)%3;requestUpdate();}
+    else if(mappedInput.wasReleased(B::NavNext)){groupSelected_=(groupSelected_+1)%3;requestUpdate();}
+    return;
+  }
+  const int count=personalMenu::groupCount(group_);
   if(mappedInput.wasReleased(B::Confirm)){change();return;}
   if(mappedInput.wasReleased(B::NavPrevious)){selected_=(selected_+count-1)%count;requestUpdate();}
   else if(mappedInput.wasReleased(B::NavNext)){selected_=(selected_+1)%count;requestUpdate();}
@@ -143,9 +150,11 @@ void CalmDashboardActivity::render(RenderLock&&){
   if(preview_){smartSleep::renderPreview(renderer,prefs_);renderer.displayBuffer();return;}
   renderer.clearScreen();
   const auto& m=UITheme::getInstance().getMetrics();const auto area=UITheme::getInstance().getContentArea(renderer);
-  const int lh=renderer.getLineHeight(UI_10_FONT_ID),rh=lh+14;
+  const int lh=renderer.getLineHeight(UI_10_FONT_ID),body=renderer.getLineHeight(UI_12_FONT_ID),rh=body+16;
   const int top=m.topPadding+m.headerHeight+m.verticalSpacing,bottom=area.y+area.height-m.buttonHintsHeight-lh-12;
-  GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},tr(STR_CALM_SETTINGS),nullptr,false);
+  const bool th=I18N.getLanguage()==Language::TH;
+  const char* groups[]={th?"ทั่วไป":"General",th?"หน้าหลัก":"Home screen",th?"หน้าพักจอและวิดเจ็ต":"Sleep & widgets"};
+  GUI.drawHeader(renderer,Rect{0,m.topPadding,renderer.getScreenWidth(),m.headerHeight},packPicker_?(th?"ธีม":"Themes"):group_>=0?groups[group_]:(th?"ปรับแต่งเครื่อง":"Personalize"),nullptr,false);
   if(packPicker_){
     const int width=area.width-20,x=area.x+10,body=renderer.getLineHeight(UI_12_FONT_ID);
     const int row=std::max(1,body+lh+18),visible=std::max(1,(bottom-top)/row);
@@ -161,11 +170,21 @@ void CalmDashboardActivity::render(RenderLock&&){
     const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();return;
   }
+  if(group_<0){
+    const int height=std::max(1,std::min(104,(bottom-top)/3));
+    for(int i=0;i<3&&top+(i+1)*height<=bottom;++i){
+      const int y=top+i*height;const bool active=i==groupSelected_;
+      companionMenu::row(renderer,area.x+12,y,area.width-24,height,calmDashboard::MenuTheme::Cards,active,groups[i],i==0?companionMenu::Icon::Book:i==1?companionMenu::Icon::Grid:companionMenu::Icon::Weather);
+    }
+    const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();return;
+  }
+  const int count=personalMenu::groupCount(group_);
   const char* labels[]={I18N.getLanguage()==Language::TH?"ชุดธีมสำเร็จรูป":"Theme packs",tr(STR_CLOCK),tr(STR_CALM_DATE),tr(STR_BATTERY),tr(STR_POCKET_WEATHER),tr(STR_DAILY_VERSE),tr(STR_READING_GOAL),tr(STR_POCKET_CALENDAR),tr(STR_BIBLE_PLAN_TRACKER),tr(STR_DARK),tr(STR_CALM_ERA),tr(STR_CALM_HOME),tr(STR_PREVIEW),tr(STR_CALM_COVER),tr(STR_CALM_MENU_THEME),tr(STR_CALM_PRESET),I18N.getLanguage()==Language::TH?"หน้าหลัก Carousel":"Carousel home",I18N.getLanguage()==Language::TH?"ชุดเนื้อหารายวัน":"Daily content pack",I18N.getLanguage()==Language::TH?"แสดงหน้าเกม":"Show games page","Screensaver Studio",I18N.getLanguage()==Language::TH?"สุ่มหน้าพักจอ":"Shuffle screensaver",I18N.getLanguage()==Language::TH?"เริ่มต้นและช่วยเหลือ":"Getting started & support",I18N.getLanguage()==Language::TH?"แสดงหน้า Today":"Show Today page"};
   const int rows=std::max(1,(bottom-top)/rh),first=std::max(0,std::min(selected_-rows/2,count-rows));
   auto yes=[](bool v){return v?tr(STR_ENABLED):tr(STR_DISABLED);};
   for(int i=first;i<count&&i<first+rows;++i){
-    const int action=personalMenu::action(i);
+    const int action=personalMenu::groupAction(group_,i);
     std::string text=labels[action];
     if(action==22){text+=": ";text+=yes(prefs_.today);}
     else if(action==20){text+=": ";text+=yes(prefs_.shuffleSleep);}
@@ -179,8 +198,11 @@ void CalmDashboardActivity::render(RenderLock&&){
     else if(action==13){text+=": ";text+=yes(prefs_.has(calmDashboard::Cover));}
     else if(action==14){const char* names[]={tr(STR_CALM_SYSTEM),tr(STR_CALM_MINIMAL),tr(STR_CALM_CARDS),tr(STR_CALM_COVER_FOCUS)};text+=": ";text+=names[static_cast<unsigned>(prefs_.menuTheme)];}
     const int y=top+(i-first)*rh;const bool active=i==selected_;
-    if(active)renderer.fillRect(area.x+6,y,area.width-12,rh-3,true);
-    UITheme::drawCenteredWrappedText(renderer,Rect{area.x+10,y,area.width-20,rh-3},UI_10_FONT_ID,text.c_str(),1,!active);
+    if(active)renderer.drawRoundedRect(area.x+6,y,area.width-12,rh-3,2,5,true);
+    if(active)renderer.fillRect(area.x+10,y+6,3,rh-14,true);
+    const auto clipped=renderer.truncatedText(UI_12_FONT_ID,text.c_str(),area.width-38);
+    renderer.drawText(UI_12_FONT_ID,area.x+20,y+(rh-body)/2,clipped.c_str(),true,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
+    renderer.drawLine(area.x+8,y+rh-1,area.x+area.width-8,y+rh-1,true);
   }
   renderer.drawCenteredText(UI_10_FONT_ID,bottom+2,failed_?tr(STR_POCKET_SAVE_ERROR):tr(STR_CALM_SLEEP_HINT));
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
