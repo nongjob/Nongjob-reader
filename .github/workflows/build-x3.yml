@@ -26,6 +26,8 @@ jobs:
         run: g++ -std=c++17 -Wall -Wextra -Werror test/pocket_carousel_test.cpp -o /tmp/pocket-carousel-test && /tmp/pocket-carousel-test
       - name: Validate offline Personal Content Packs
         run: python3 test/test_personal_content.py
+      - name: Validate Xteink family image guard
+        run: python3 test/test_xteink_family.py
       - name: Validate release budget guard
         run: python3 test/test_x3_release_budget.py
       - name: Configure host regression tests
@@ -86,6 +88,21 @@ jobs:
       - name: Enforce V1 resource budget
         run: python3 scripts/check_x3_release_budget.py x3-build.log --out x3-resource-budget.json
 
+      - name: Verify shared X3/X4 board identity
+        run: python3 scripts/verify_xteink_family.py --target x3-x4 --image .pio/build/gh_release/firmware.bin --log x3-build.log --out xteink-x3-x4-report.json
+
+      - name: Upload shared X3/X4 evaluation firmware
+        run: |
+          mkdir -p dist-family
+          cp .pio/build/gh_release/firmware.bin dist-family/Nongjob-X3-X4.bin
+          cp xteink-x3-x4-report.json dist-family/
+          (cd dist-family && sha256sum Nongjob-X3-X4.bin > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Nongjob-X3-X4-evaluation
+          path: dist-family/
+          if-no-files-found: error
+
       - name: Upload firmware.bin
         uses: actions/upload-artifact@v6
         with:
@@ -101,6 +118,63 @@ jobs:
             x3-resource-budget.json
             docs/personal-edition.md
             docs/nongjob-v1-release.md
+          if-no-files-found: error
+
+  build-x4c:
+    if: github.ref == 'refs/heads/feature/pocket-companion'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Install PlatformIO Core
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Generate and verify built-in Thai UI fonts
+        run: |
+          uv pip install --system "fonttools>=4.62.1" "freetype-py>=2.5.1"
+          python3 lib/EpdFont/scripts/build-thai-ui.py
+          python3 lib/EpdFont/scripts/build-thai-ui.py --verify-only
+
+      - name: Pin pioarduino core inside the platform penv
+        run: |
+          set -euo pipefail
+          pio pkg install -e x4c-gh_release
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+          ~/.platformio/penv/bin/pio --version
+
+      - name: Build Xteink X4 Classic firmware
+        run: |
+          set -o pipefail
+          pio run -e x4c-gh_release -j1 2>&1 | tee x4c-build.log
+      - name: Verify X4C board identity and record memory
+        run: python3 scripts/verify_xteink_family.py --target x4c --image .pio/build/x4c-gh_release/firmware.bin --log x4c-build.log --out xteink-x4c-report.json
+      - name: Stage X4C evaluation firmware
+        run: |
+          mkdir -p dist-family
+          cp .pio/build/x4c-gh_release/firmware.bin dist-family/Nongjob-X4C.bin
+          cp xteink-x4c-report.json dist-family/
+          (cd dist-family && sha256sum Nongjob-X4C.bin > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Nongjob-X4C-evaluation
+          path: dist-family/
           if-no-files-found: error
 
   complete:
