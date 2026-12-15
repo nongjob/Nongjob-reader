@@ -1,5 +1,6 @@
 #include "CalmDashboardActivity.h"
 #include "PersonalMenuModel.h"
+#include "activities/home/PocketCarouselModel.h"
 #include <I18n.h>
 #include <algorithm>
 #include "CrossPointSettings.h"
@@ -95,6 +96,26 @@ void CalmDashboardActivity::change(){
 }
 void CalmDashboardActivity::loop(){
   using B=MappedInputManager::Button;
+  if(entry_==Entry::Carousel){
+    using namespace pocketCarousel;
+    if(mappedInput.wasReleased(B::Back)){finish();return;}
+    if(mappedInput.wasLongPressed(B::Confirm,700)){
+      if(carouselIndex_>0&&carouselIndex_<3){prefs_.pageOrder=moveOptionalUp(prefs_.pageOrder,carouselIndex_);--carouselIndex_;}
+      requestUpdate();return;
+    }
+    if(mappedInput.wasReleased(B::Confirm)){
+      if(carouselIndex_<3){
+        const int page=optionalOrders[validOrder(prefs_.pageOrder)][carouselIndex_];
+        if(page==Calendar)prefs_.today=!prefs_.today;
+        else if(page==Bible)prefs_.dailyVisible=!prefs_.dailyVisible;
+        else prefs_.games=!prefs_.games;
+      }else if(carouselIndex_==3){prefs_.pageOrder=0;prefs_.today=true;prefs_.games=true;prefs_.dailyVisible=true;}
+      else{failed_=!smartSleep::savePreferences(prefs_);if(!failed_){finish();return;}}
+    }else if(mappedInput.wasReleased(B::NavPrevious))carouselIndex_=(carouselIndex_+4)%5;
+    else if(mappedInput.wasReleased(B::NavNext))carouselIndex_=(carouselIndex_+1)%5;
+    else return;
+    requestUpdate();return;
+  }
   if(contentPicker_){
     constexpr int n=static_cast<int>(personal::Pack::Count);
     if(mappedInput.wasReleased(B::Back)){if(entry_==Entry::Content){finish();return;}contentPicker_=false;requestUpdate();return;}
@@ -145,6 +166,7 @@ void CalmDashboardActivity::loop(){
   else if(mappedInput.wasReleased(B::NavNext)){selected_=(selected_+1)%count;requestUpdate();}
 }
 void CalmDashboardActivity::render(RenderLock&&){
+  if(entry_==Entry::Carousel){renderCarouselEditor();return;}
   if(contentPicker_){renderContentPicker();return;}
   if(studio_){renderStudioPicker();return;}
   if(packPreview_){renderPackPreview();return;}
@@ -335,6 +357,35 @@ void CalmDashboardActivity::renderContentPicker(){
   }
   UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2,w,lh+2},UI_10_FONT_ID,failed_?tr(STR_POCKET_SAVE_ERROR):th?"* ชุดปัจจุบัน | OK เลือก":"* Current pack | OK select",1);
   UITheme::drawCenteredWrappedText(renderer,Rect{x,end+lh+5,w,2*lh},UI_10_FONT_ID,th?"ไม่ลบข้อมูลเมื่อเปลี่ยนชุด":"Switching packs keeps your files",2);
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
+}
+
+void CalmDashboardActivity::renderCarouselEditor(){
+  using namespace pocketCarousel;
+  renderer.clearScreen();
+  const auto a=UITheme::getInstance().getScreenSafeArea(renderer,true);
+  const auto& m=UITheme::getInstance().getMetrics();
+  const bool th=I18N.getLanguage()==Language::TH;
+  const int x=a.x+12,w=a.width-24,sm=renderer.getLineHeight(UI_10_FONT_ID),lh=renderer.getLineHeight(UI_12_FONT_ID);
+  int y=a.y+m.topPadding+m.headerHeight+8;
+  const int end=a.y+a.height-4*(sm+4);
+  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),th?"จัดหน้า Carousel":"Customize carousel",nullptr,false);
+  if(y+sm+5<end){UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,sm},UI_10_FONT_ID,th?"Home / Library อยู่ก่อนเสมอ":"Home / Library always first",1);y+=sm+5;}
+  const auto rows=Rows::make(end-y,5,carouselIndex_,62,lh+10);
+  for(int i=rows.first;i<rows.first+rows.count;++i,y+=rows.height){
+    std::string label;
+    if(i<3){
+      const int p=optionalOrders[validOrder(prefs_.pageOrder)][i];
+      const bool enabled=p==Calendar?prefs_.today:p==Bible?prefs_.dailyVisible:prefs_.games;
+      label=p==Calendar?(th?"วันนี้":"Today"):p==Bible?(th?"รายวัน":"Daily"):(th?"เกม":"Play");
+      label+=enabled?"  ON":"  OFF";
+      if(p==Bible&&prefs_.contentPack==personal::Pack::None&&enabled)label+=th?" (ยังไม่เลือกชุด)":" (no pack)";
+    }else label=i==3?(th?"คืนลำดับเริ่มต้น":"Reset layout"):(th?"บันทึก":"Save layout");
+    companionMenu::textRow(renderer,x,y,w,rows.height,i==carouselIndex_,label.c_str(),2);
+  }
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,end,w,2*sm+4},UI_10_FONT_ID,failed_?tr(STR_POCKET_SAVE_ERROR):th?"OK เปิด/ปิด | OK ค้าง ย้ายขึ้น":"OK toggle | Hold OK move up",2);
+  UITheme::drawCenteredWrappedText(renderer,Rect{x,end+2*sm+5,w,sm+4},UI_10_FONT_ID,th?"Tools อยู่ท้าย | Back ยกเลิก":"Tools always last | Back cancels",1);
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
 }

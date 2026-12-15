@@ -33,6 +33,9 @@ class LibraryListActivity final : public UiTabListActivity {
  public:
   LibraryListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,bool favorites=false);
 
+  // Home uses the same bounded, validated shelf metadata as Library.
+  static bool favoriteState(const std::string& path,bool& favorite);
+  static bool toggleFavorite(const std::string& path,bool& favorite);
   void onEnter() override;
   void onExit() override;
 

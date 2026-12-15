@@ -3,7 +3,7 @@
 #include "activities/boot_sleep/CalmDashboardModel.h"
 class CalmDashboardActivity final:public Activity{
  public:
-  enum class Entry { Settings, Themes, Screensavers, Content };
+  enum class Entry { Settings, Themes, Screensavers, Content, Carousel };
  private:
   Entry entry_;
   calmDashboard::Preferences prefs_;
@@ -15,6 +15,8 @@ class CalmDashboardActivity final:public Activity{
   bool contentPicker_=false;
   int contentIndex_=0;
   std::array<int,static_cast<int>(personal::Pack::Count)> contentStatus_{};
+  int carouselIndex_=0;
+  void renderCarouselEditor();
   void renderContentPicker();
   void applyContentPack();
   void applyStudio();

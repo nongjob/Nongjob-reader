@@ -4,6 +4,8 @@
 #include "PersonalContentActivity.h"
 #include "TarotArt.h"
 #include "CompanionMenuUi.h"
+#include "HybridArt.h"
+#include "util/BookProgress.h"
 #include "BibleNavigationActivity.h"
 #include "BibleSearchActivity.h"
 #include "BiblePlanActivity.h"
@@ -46,7 +48,7 @@ bool dateNow(tm& t){
 int HomeActivity::carouselCount()const{
   using namespace pocketCarousel;
   if(carouselState_.chooser)return carouselState_.pageCount();
-  if(carouselState_.quick)return 8;
+  if(carouselState_.quick)return 10;
   switch(carouselState_.page){
     case Books:return homeActions(hasContinueReading);
     case LibraryPage:return libraryActions(static_cast<int>(recentBooks.size()));
@@ -54,7 +56,7 @@ int HomeActivity::carouselCount()const{
     case Calendar:return 5;
     case Weather:return 3;
     case Games:return 3;
-    case Tools:return 10+(hasPlugins?1:0)+(hasOpdsServers?1:0);
+    case Tools:return 11+(hasPlugins?1:0)+(hasOpdsServers?1:0);
     default:return 0;
   }
 }
@@ -62,7 +64,7 @@ const char* HomeActivity::carouselLabel(int row)const{
   using namespace pocketCarousel;
   if(carouselState_.chooser)return title(carouselState_.pageAt(row));
   if(carouselState_.quick){
-    const char* labels[]={local("โหมดกลางคืน","Night mode"),local("รีเฟรชจอ","Refresh display"),tr(STR_CAT_READER),tr(STR_FILE_TRANSFER),local("ธีม","Themes"),local("หน้าพักจอ","Screensavers"),local("ชุดเนื้อหา","Content packs"),tr(STR_SETTINGS_TITLE)};
+    const char* labels[]={local("โหมดกลางคืน","Night mode"),local("รีเฟรชจอ","Refresh display"),tr(STR_CAT_READER),tr(STR_FILE_TRANSFER),local("ธีม","Themes"),local("หน้าพักจอ","Screensavers"),local("ชุดเนื้อหา","Content packs"),tr(STR_SETTINGS_TITLE),local("จัดหน้า Carousel","Customize carousel"),local("พักจอเป็นปกหนังสือ","Book cover sleep")};
     return labels[row];
   }
   switch(carouselState_.page){
@@ -72,7 +74,7 @@ const char* HomeActivity::carouselLabel(int row)const{
     case Calendar:{const char* l[]={local("ปฏิทินรายเดือน","Monthly calendar"),local("พยากรณ์ 7 วัน","7-day forecast"),local("อัปเดตพยากรณ์","Update forecast"),tr(STR_POCKET_LOCATION),local("รูปแบบปี","Calendar era")};return l[row];}
     case Weather:{const char* l[]={local("พยากรณ์เต็ม","Full forecast"),tr(STR_POCKET_LOCATION),local("อัปเดตพยากรณ์","Update forecast")};return l[row];}
     case Games:{const char* l[]={"Sudoku","Blackjack","Tic Tac Toe"};return l[row];}
-    case Tools:{const char* l[]={local("ชุดเนื้อหา","Content packs"),local("หน้าพักจอ","Screensavers"),local("ธีม","Themes"),local("โอนไฟล์","Transfer"),local("ตั้งค่าระบบ","System"),local("ตั้งค่าด่วน","Quick settings"),local("พจนานุกรม","Dictionary"),local("สถิติการอ่าน","Reading stats"),local("ปรับแต่ง","Personalize"),local("ช่วยเหลือ","Support")};if(row<10)return l[row];return row==10&&hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER);}
+    case Tools:{const char* l[]={local("ชุดเนื้อหา","Content packs"),local("หน้าพักจอ","Screensavers"),local("ธีม","Themes"),local("โอนไฟล์","Transfer"),local("ตั้งค่าระบบ","System"),local("ตั้งค่าด่วน","Quick settings"),local("พจนานุกรม","Dictionary"),local("สถิติการอ่าน","Reading stats"),local("ปรับแต่ง","Personalize"),local("ช่วยเหลือ","Support"),local("จัดหน้า Carousel","Customize carousel")};if(row<11)return l[row];return row==11&&hasPlugins?tr(STR_PLUGINS):tr(STR_OPDS_BROWSER);}
     default:return "";
   }
 }
@@ -107,8 +109,8 @@ void HomeActivity::activateCarousel(int row){
         if(entry==CalmDashboardActivity::Entry::Themes){refreshCarouselPrefs();return;}
         RenderLock lock;
         const auto p=smartSleep::loadPreferences();
-        contentPack_=p.contentPack;carouselState_.daily=contentPack_!=personal::Pack::None;
-        if(!carouselState_.daily&&carouselState_.page==Bible)carouselState_.page=Tools;
+        contentPack_=p.contentPack;carouselState_.daily=p.dailyVisible&&contentPack_!=personal::Pack::None;
+        carouselState_.today=p.today;carouselState_.games=p.games;carouselState_.order=p.pageOrder;carouselState_.normalize();
         carouselState_.selected[Bible]=0;verseReady_=false;dailyLabel_.clear();dailyText_.clear();dailyId_.clear();
         requestUpdate();
       });
@@ -126,6 +128,13 @@ void HomeActivity::activateCarousel(int row){
       case 5:direct(CalmDashboardActivity::Entry::Screensavers);return;
       case 6:direct(CalmDashboardActivity::Entry::Content);return;
       case 7:onSettingsOpen();return;
+      case 8:direct(CalmDashboardActivity::Entry::Carousel);return;
+      case 9:{
+        RenderLock lock;auto p=smartSleep::loadPreferences();p.sleepStyle=personal::SleepStyle::Cover;p.shuffleSleep=false;
+        if(smartSleep::savePreferences(p)){SETTINGS.sleepScreen=CrossPointSettings::SMART_DASHBOARD;SETTINGS.saveToFile();weatherNotice_=local("พักจอเป็นปกหนังสือแล้ว","Book cover sleep enabled");}
+        else weatherNotice_=tr(STR_POCKET_SAVE_ERROR);
+        requestUpdate();return;
+      }
     }
   }
   switch(carouselState_.page){
@@ -181,12 +190,14 @@ void HomeActivity::activateCarousel(int row){
         case 7:pocket(3);return;
         case 8:theme();return;
         case 9:if(auto a=makeUniqueNoThrow<PublicReadyActivity>(renderer,mappedInput))startActivityForResult(std::move(a),[this](const ActivityResult&){refreshCarouselPrefs();});return;
-        default:if(row==10&&hasPlugins)onPluginsOpen();else onOpdsBrowserOpen();return;
+        case 10:direct(CalmDashboardActivity::Entry::Carousel);return;
+        default:if(row==11&&hasPlugins)onPluginsOpen();else onOpdsBrowserOpen();return;
       }
   }
 }
 void HomeActivity::loopCarousel(){
   using B=MappedInputManager::Button;using namespace pocketCarousel;
+  if(bookOption_>=0){loopBookOptions();return;}
   // Keep long press handling isolated from readers and subactivities.
   if(mappedInput.wasLongPressed(B::Back,700)){
     {RenderLock lock;if(carouselState_.quick)carouselState_.back();else carouselState_.openQuick();}
@@ -199,7 +210,12 @@ void HomeActivity::loopCarousel(){
     {RenderLock lock;carouselState_.back();carouselState_.page=Books;carouselState_.selected[Books]=0;}requestUpdate();return;
   }
   if(mappedInput.wasLongPressed(B::Confirm,700)){
-    if(!carouselState_.chooser&&!carouselState_.quick&&hasContinueReading&&!recentBooks.empty())onRecentBookSelected(recentBooks.front().path);
+    const int row=carouselState_.row(carouselCount());
+    if(!carouselState_.chooser&&!carouselState_.quick&&((carouselState_.page==LibraryPage&&row<recentCount(static_cast<int>(recentBooks.size())))||(carouselState_.page==Books&&row==0&&hasContinueReading))){
+      RenderLock lock;bookOption_=carouselState_.page==Books?0:row;bookOptionRow_=0;
+      bookFavorite_=false;bookOptionFailed_=!LibraryListActivity::favoriteState(recentBooks[bookOption_].path,bookFavorite_);
+      requestUpdate();
+    }else if(!carouselState_.chooser&&!carouselState_.quick&&hasContinueReading&&!recentBooks.empty())onRecentBookSelected(recentBooks.front().path);
     else activateCarousel(carouselState_.row(carouselCount()));
     return;
   }
@@ -237,6 +253,7 @@ bool HomeActivity::drawCarouselCover(const RecentBook& book,int x,int y,int widt
   return false;
 }
 void HomeActivity::renderCarousel(){
+  if(bookOption_>=0){renderBookOptions();return;}
   using namespace pocketCarousel;
   using Icon=companionMenu::Icon;
   renderer.clearScreen();
@@ -363,7 +380,11 @@ void HomeActivity::renderCarousel(){
       const bool th=I18N.getLanguage()==Language::TH;
       const char* days[]={"Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"};
       const char* thai[]={"วันอาทิตย์","วันจันทร์","วันอังคาร","วันพุธ","วันพฤหัสบดี","วันศุกร์","วันเสาร์"};
-      if(bottom-y-count*minRow>3*lh+60){snprintf(buf,sizeof(buf),"%02d",today.tm_mday);smartSleep::renderLargeClock(renderer,buf,x,y,width,52);y+=56;}
+      if(bottom-y-count*minRow>3*lh+78){
+        snprintf(buf,sizeof(buf),"%02d",today.tm_mday);
+        if(width>=210){const int art=72;smartSleep::renderLargeClock(renderer,buf,x,y,width-art-10,68);hybridArt::draw(renderer,0,x+width-art,y,art);y+=76;}
+        else{smartSleep::renderLargeClock(renderer,buf,x,y,width,60);y+=64;}
+      }
       centered(th?thai[today.tm_wday]:days[today.tm_wday],UI_12_FONT_ID);
       if(dualEra_)snprintf(buf,sizeof(buf),"%02d/%02d/%d | %d BE",today.tm_mday,today.tm_mon+1,today.tm_year+1900,today.tm_year+2443);
       else snprintf(buf,sizeof(buf),"%02d/%02d/%d %s",today.tm_mday,today.tm_mon+1,today.tm_year+1900+(calendarBE_?543:0),calendarBE_?"BE":"CE");
@@ -434,10 +455,10 @@ void HomeActivity::renderCarousel(){
     if(drawGlyph){
       if(chooser)pageIcon(carouselState_.pageAt(i),ix,iy);
       else if(quick){
-        constexpr Icon quickIcons[]={Icon::Moon,Icon::Refresh,Icon::Text,Icon::Refresh,Icon::Theme,Icon::Sleep,Icon::Pack,Icon::Help};
+        constexpr Icon quickIcons[]={Icon::Moon,Icon::Refresh,Icon::Text,Icon::Refresh,Icon::Theme,Icon::Sleep,Icon::Pack,Icon::Help,Icon::Grid,Icon::Book};
         if(i==3)renderer.drawIcon(TransferIcon,ix,iy,32);
         else if(i==7)renderer.drawIcon(Settings2Icon,ix,iy,32);
-        else if(i>=0&&i<8)companionMenu::icon(renderer,quickIcons[i],ix,iy);
+        else if(i>=0&&i<10)companionMenu::icon(renderer,quickIcons[i],ix,iy);
       }else if(p==Books||p==LibraryPage){
         const int n=recentCount(static_cast<int>(recentBooks.size()));
         if((p==LibraryPage&&idx==n)||(p==Books&&(!hasContinueReading||idx==1)))renderer.drawIcon(LibraryIcon,ix,iy,32);
@@ -456,6 +477,7 @@ void HomeActivity::renderCarousel(){
     const int tx=x+(drawGlyph?55:14);
     std::string text=carouselLabel(i);
     if(carouselState_.quick&&i==0)text+=SETTINGS.screenInverted?"  ON":"  OFF";
+    if(carouselState_.quick&&i==9&&!weatherNotice_.empty())text=weatherNotice_;
     if(!quick&&p==Calendar&&i==4)text=dualEra_?"BE + CE":calendarBE_?"BE":"CE";
     const auto label=renderer.truncatedText(UI_12_FONT_ID,text.c_str(),x+width-24-tx);
     renderer.drawText(UI_12_FONT_ID,tx,y+(rh-lh)/2,label.c_str(),!solid,active?EpdFontFamily::BOLD:EpdFontFamily::REGULAR);
@@ -482,4 +504,38 @@ void HomeActivity::renderCarousel(){
   const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),swapped?next:prev,swapped?prev:next);
   GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);
   renderer.displayBuffer(forceCarouselRefresh_?HalDisplay::FULL_REFRESH:!firstRenderDone?HalDisplay::HALF_REFRESH:HalDisplay::FAST_REFRESH);forceCarouselRefresh_=false;firstRenderDone=true;
+}
+
+void HomeActivity::loopBookOptions(){
+  using B=MappedInputManager::Button;
+  if(mappedInput.wasReleased(B::Back)){RenderLock lock;bookOption_=-1;requestUpdate();return;}
+  if(mappedInput.wasReleased(B::Confirm)){
+    if(bookOption_<0||bookOption_>=static_cast<int>(recentBooks.size())){RenderLock lock;bookOption_=-1;requestUpdate();return;}
+    if(bookOptionRow_==0){onRecentBookSelected(recentBooks[bookOption_].path);return;}
+    if(bookOptionRow_==1){RenderLock lock;bookOptionFailed_=!LibraryListActivity::toggleFavorite(recentBooks[bookOption_].path,bookFavorite_);requestUpdate();return;}
+    if(auto a=makeUniqueNoThrow<LibraryListActivity>(renderer,mappedInput,true))activityManager.replaceActivity(std::move(a));
+    return;
+  }
+  RenderLock lock;
+  if(mappedInput.wasReleased(B::NavPrevious))bookOptionRow_=(bookOptionRow_+2)%3;
+  else if(mappedInput.wasReleased(B::NavNext))bookOptionRow_=(bookOptionRow_+1)%3;
+  else return;
+  requestUpdate();
+}
+void HomeActivity::renderBookOptions(){
+  renderer.clearScreen();const auto a=UITheme::getInstance().getScreenSafeArea(renderer,true);const auto& m=UITheme::getInstance().getMetrics();
+  const int x=a.x+12,w=a.width-24,sm=renderer.getLineHeight(UI_10_FONT_ID),lh=renderer.getLineHeight(UI_12_FONT_ID),rh=std::max(40,lh+12);
+  int y=a.y+m.topPadding+m.headerHeight+8;const int end=a.y+a.height-sm-8;
+  GUI.drawHeader(renderer,UITheme::getInstance().getHeaderRect(renderer,true),local("หนังสือ","Book options"),nullptr,false);
+  if(bookOption_>=0&&bookOption_<static_cast<int>(recentBooks.size())){
+    const auto& b=recentBooks[bookOption_];const int h=std::min(176,std::max(0,end-y-3*rh-3*lh-20));
+    if(h>=64){const int cw=std::min(w,h*2/3);if(!drawCarouselCover(b,x+(w-cw)/2,y,cw,h,false))companionMenu::icon(renderer,companionMenu::Icon::Book,x+(w-32)/2,y+(h-32)/2);y+=h+8;}
+    UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,2*lh},UI_12_FONT_ID,b.title.empty()?b.path.c_str():b.title.c_str(),2);y+=2*lh+5;
+    UITheme::drawCenteredWrappedText(renderer,Rect{x,y,w,sm},UI_10_FONT_ID,b.author.c_str(),1);y+=sm+5;
+    const char* labels[]={local("เปิดหนังสือ","Open book"),bookFavorite_?local("ลบรายการโปรด","Remove favorite"):local("เพิ่มรายการโปรด","Add favorite"),local("ดูรายการโปรด","View favorites")};
+    const auto rows=pocketCarousel::Rows::make(end-y,3,bookOptionRow_,rh,rh);
+    for(int i=rows.first;i<rows.first+rows.count;++i,y+=rows.height)companionMenu::textRow(renderer,x,y,w,rows.height,i==bookOptionRow_,labels[i]);
+  }
+  if(bookOptionFailed_)UITheme::drawCenteredWrappedText(renderer,Rect{x,end,w,sm},UI_10_FONT_ID,tr(STR_POCKET_SAVE_ERROR),1);
+  const auto hints=mappedInput.mapLabels(tr(STR_BACK),tr(STR_SELECT),tr(STR_DIR_UP),tr(STR_DIR_DOWN));GUI.drawButtonHints(renderer,hints.btn1,hints.btn2,hints.btn3,hints.btn4);renderer.displayBuffer();
 }

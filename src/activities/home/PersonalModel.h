@@ -4,7 +4,7 @@
 #include <algorithm>
 namespace personal {
 enum class Pack:uint8_t { None, Bible, Tipitaka, Quran, Tarot, Mindfulness, Custom, Count };
-enum class SleepStyle:uint8_t { Dashboard, Clock, Flip, Analog, Ink, Moon, Weather, Typography, Cover, Calendar, Pixel, Photo, Daily, Count };
+enum class SleepStyle:uint8_t { Dashboard, Clock, Flip, Analog, Ink, Moon, Weather, Typography, Cover, Calendar, Pixel, Photo, Daily, Horizon, Orbit, Count };
 enum class VerseStyle:uint8_t { Devotion, Night, Vintage, Bilingual, Botanical, Modern, Count };
 constexpr int maxEntries=512;
 constexpr int maxIndex=32768;

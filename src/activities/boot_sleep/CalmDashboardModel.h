@@ -28,10 +28,11 @@ struct Preferences {
   personal::SleepStyle sleepStyle=personal::SleepStyle::Dashboard;
   personal::VerseStyle verseStyle=personal::VerseStyle::Devotion;
   bool games=true,dualEra=true,today=true;
-  bool shuffleSleep=false;
+  bool shuffleSleep=false,dailyVisible=true;
+  uint8_t pageOrder=0;
   CarouselStyle carouselStyle=CarouselStyle::Soft;
   bool has(uint16_t flag)const{return (mask&flag)!=0;}
-  bool valid()const{return mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=3&&static_cast<unsigned>(carouselStyle)<=5&&personal::validPack(static_cast<unsigned>(contentPack))&&personal::validSleep(static_cast<unsigned>(sleepStyle))&&personal::validVerse(static_cast<unsigned>(verseStyle));}
+  bool valid()const{return pageOrder<6&&mask>0&&(mask&~ALL)==0&&static_cast<unsigned>(menuTheme)<=3&&static_cast<unsigned>(carouselStyle)<=5&&personal::validPack(static_cast<unsigned>(contentPack))&&personal::validSleep(static_cast<unsigned>(sleepStyle))&&personal::validVerse(static_cast<unsigned>(verseStyle));}
   void toggle(uint16_t flag){const uint16_t next=mask^flag;if(next>0&&(next&~ALL)==0)mask=next;}
 };
 enum Group : uint8_t { Header, Forecast, Scripture, ReadingGoal, Month, BiblePlan, BookCover, Count };

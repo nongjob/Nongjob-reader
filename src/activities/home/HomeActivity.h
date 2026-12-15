@@ -40,6 +40,10 @@ class HomeActivity final : public Activity {
   personal::Pack contentPack_=personal::Pack::Bible;
   std::string weatherNotice_;
   void updateCarouselWeather();
+  int bookOption_=-1,bookOptionRow_=0;
+  bool bookFavorite_=false,bookOptionFailed_=false;
+  void renderBookOptions();
+  void loopBookOptions();
   void loopCarousel();
   void renderCarousel();
   bool drawCarouselCover(const RecentBook& book,int x,int y,int width,int height,bool large);

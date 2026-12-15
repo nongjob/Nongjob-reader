@@ -3,23 +3,34 @@
 #include <algorithm>
 namespace pocketCarousel {
 enum Page { Books, Bible, Calendar, Weather, Games, Tools, LibraryPage, Count };
+// Only optional pages are reordered; Home, Library and Tools stay reachable.
+inline constexpr std::array<std::array<int,3>,6> optionalOrders={{{Calendar,Bible,Games},{Calendar,Games,Bible},{Bible,Calendar,Games},{Bible,Games,Calendar},{Games,Calendar,Bible},{Games,Bible,Calendar}}};
+constexpr int validOrder(int n){return n>=0&&n<6?n:0;}
+constexpr int moveOptionalUp(int order,int row){
+  if(row<1||row>2)return validOrder(order);
+  auto a=optionalOrders[validOrder(order)];
+  const int tmp=a[row];a[row]=a[row-1];a[row-1]=tmp;
+  for(int i=0;i<6;++i)if(a[0]==optionalOrders[i][0]&&a[1]==optionalOrders[i][1]&&a[2]==optionalOrders[i][2])return i;
+  return 0;
+}
 struct State {
   int page=Books;
   std::array<int,Count> selected{};
   bool quick=false,chooser=false;
   int quickSelected=0,chooseSelected=0;
   bool personal=false,daily=true,games=true,today=true;
+  int order=0;
+  bool enabled(int p)const{return p==Calendar?today:p==Bible?daily:p==Games?games:true;}
   int pageCount()const{return personal?3+int(today)+int(daily)+int(games):Count-1;}
   int pageAt(int i)const{
     if(!personal)return wrap(i,Count-1);
     if(i<=0)return Books;
     if(i==1)return LibraryPage;
     int n=2;
-    if(today){if(i==n)return Calendar;++n;}
-    if(daily){if(i==n)return Bible;++n;}
-    if(games&&i==n)return Games;
+    for(int p:optionalOrders[validOrder(order)])if(enabled(p)){if(i==n)return p;++n;}
     return Tools;
   }
+  void normalize(){if(!enabled(page))page=Tools;if(chooser)chooseSelected=std::clamp(chooseSelected,0,pageCount()-1);}
   int pageIndex()const{for(int i=0;i<pageCount();++i)if(pageAt(i)==page)return i;return 0;}
   static constexpr int wrap(int n,int count){return count>0?(n%count+count)%count:0;}
   void stepPage(int direction){page=pageAt(wrap(pageIndex()+direction,pageCount()));}

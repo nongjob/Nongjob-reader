@@ -133,6 +133,18 @@ const char* tabLabelFor(const int tab) {
 
 }  // namespace
 
+bool LibraryListActivity::favoriteState(const std::string& path,bool& favorite){
+  JsonDocument doc;if(!readShelves(doc))return false;
+  favorite=doc["books"][path.c_str()]["favorite"]|false;return true;
+}
+bool LibraryListActivity::toggleFavorite(const std::string& path,bool& favorite){
+  JsonDocument doc;if(!readShelves(doc))return false;
+  const auto entry=doc["books"][path.c_str()];
+  const bool next=!(entry["favorite"]|false);
+  const std::string tag=entry["tag"]|"";
+  if(!writeShelf(doc,path,next,tag))return false;
+  favorite=next;return true;
+}
 LibraryListActivity::LibraryListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,bool favorites)
     : UiTabListActivity("Library", renderer, mappedInput, true) {
   if(favorites)query="@favorites";

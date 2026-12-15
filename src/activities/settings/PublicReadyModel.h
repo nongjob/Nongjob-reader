@@ -11,7 +11,7 @@ inline calmDashboard::Preferences neutral(){
 inline void applyProfile(calmDashboard::Preferences& p,Profile profile){
   p.contentPack=profile==Profile::Bible?personal::Pack::Bible:personal::Pack::None;
   p.games=profile==Profile::Full;
-  p.carousel=true;
+  p.carousel=true;p.dailyVisible=true;p.pageOrder=0;
   p.today=profile!=Profile::Reader;
   p.sleepStyle=personal::SleepStyle::Dashboard;
   p.mask=calmDashboard::Clock|calmDashboard::Date|calmDashboard::Battery;

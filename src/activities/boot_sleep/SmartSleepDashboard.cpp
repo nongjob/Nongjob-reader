@@ -23,6 +23,7 @@
 #include "activities/home/DailyVerseActivity.h"
 #include "activities/home/PersonalContent.h"
 #include "activities/home/TarotArt.h"
+#include "activities/home/HybridArt.h"
 #include "fontIds.h"
 #include "components/UITheme.h"
 #include "sync/ReadingSessionLog.h"
@@ -170,6 +171,7 @@ calmDashboard::Preferences loadPreferences(){
     q.sleepStyle=static_cast<personal::SleepStyle>(personal::validSleep(sl)?sl:0u);
     q.verseStyle=static_cast<personal::VerseStyle>(personal::validVerse(vs)?vs:0u);
     q.games=d["games"]|true;q.dualEra=d["dualEra"]|true;q.today=d["today"]|true;q.shuffleSleep=d["shuffleSleep"]|false;
+    q.dailyVisible=d["dailyVisible"]|true;const unsigned order=d["pageOrder"]|0u;q.pageOrder=order<6?order:0;
     if(q.valid())p=q;
   }
   return p;
@@ -177,7 +179,7 @@ calmDashboard::Preferences loadPreferences(){
 bool savePreferences(const calmDashboard::Preferences& p){
   if(!p.valid())return false;
   JsonDocument d;d["version"]=1;d["mask"]=p.mask;d["dark"]=p.dark;d["buddhist"]=p.buddhist;d["home"]=p.home;d["carousel"]=p.carousel;d["carouselStyle"]=static_cast<unsigned>(p.carouselStyle);d["menuTheme"]=static_cast<unsigned>(p.menuTheme);
-  d["contentPack"]=static_cast<unsigned>(p.contentPack);d["sleepStyle"]=static_cast<unsigned>(p.sleepStyle);d["verseStyle"]=static_cast<unsigned>(p.verseStyle);d["games"]=p.games;d["dualEra"]=p.dualEra;d["today"]=p.today;d["shuffleSleep"]=p.shuffleSleep;
+  d["contentPack"]=static_cast<unsigned>(p.contentPack);d["sleepStyle"]=static_cast<unsigned>(p.sleepStyle);d["verseStyle"]=static_cast<unsigned>(p.verseStyle);d["games"]=p.games;d["dualEra"]=p.dualEra;d["today"]=p.today;d["shuffleSleep"]=p.shuffleSleep;d["dailyVisible"]=p.dailyVisible;d["pageOrder"]=p.pageOrder;
   return writeJson(PREFS,d);
 }
 namespace {
@@ -618,14 +620,18 @@ bool studioBitmap(GfxRenderer& r,const std::string& path,int x,int y,int w,int h
   if(w<16||h<16||path.empty())return false;
   HalFile file;if(!Storage.openFileForRead("STUDIO",path.c_str(),file))return false;
   Bitmap bm(file);bool ok=false;
-  if(file.size()<=2*1024*1024&&bm.parseHeaders()==BmpReaderError::Ok&&bm.getWidth()>0&&bm.getHeight()>0&&bm.getWidth()<=1024&&bm.getHeight()<=1024)ok=r.drawBitmap(bm,x,y,w,h);
+  if(file.size()<=2*1024*1024&&bm.parseHeaders()==BmpReaderError::Ok&&bm.getWidth()>0&&bm.getHeight()>0&&bm.getWidth()<=1024&&bm.getHeight()<=1024){
+    const float scale=std::min({1.0f,float(w)/bm.getWidth(),float(h)/bm.getHeight()});
+    const int bw=std::max(1,int(bm.getWidth()*scale)),bh=std::max(1,int(bm.getHeight()*scale));
+    ok=r.drawBitmap(bm,x+(w-bw)/2,y+(h-bh)/2,w,h);
+  }
   file.close();return ok;
 }
 void renderStudio(GfxRenderer& renderer,calmDashboard::Preferences p,bool preview){
   using S=personal::SleepStyle;
   if(p.shuffleSleep&&!preview&&p.sleepStyle!=S::Dashboard){
     // Rotate safe static artwork only, never select religious content or photos without opt-in.
-    constexpr S choices[]={S::Clock,S::Flip,S::Analog,S::Ink,S::Moon,S::Typography,S::Calendar,S::Pixel};
+    constexpr S choices[]={S::Clock,S::Flip,S::Analog,S::Ink,S::Moon,S::Typography,S::Calendar,S::Pixel,S::Horizon,S::Orbit};
     p.sleepStyle=choices[static_cast<unsigned long>(utcNow())%(sizeof(choices)/sizeof(choices[0]))];
   }
   if(p.sleepStyle==S::Daily){drawDaily(renderer,p,false,preview);return;}
@@ -672,7 +678,7 @@ void renderStudio(GfxRenderer& renderer,calmDashboard::Preferences p,bool previe
     case S::Typography:f.center(cy-2*f.body-12,loc("อ่าน","READ."),UI_12_FONT_ID);f.center(cy-f.body/2,loc("พัก","REST."),UI_12_FONT_ID);f.center(cy+f.body+12,loc("เริ่มใหม่","REPEAT."),UI_12_FONT_ID);break;
     case S::Cover:{
       const auto& books=RECENT_BOOKS.getBooks();bool drawn=false;
-      if(!books.empty()){const auto& book=books.front();for(int size:{400,226,120})if(!book.coverBmpPath.empty()&&studioBitmap(renderer,UITheme::getCoverThumbPath(book.coverBmpPath,size),f.x+8,top,f.w-16,low-top-f.body-8)){drawn=true;break;}
+      if(!books.empty()){const auto& book=books.front();for(int size:{480,400,226,176,120})if(!book.coverBmpPath.empty()&&studioBitmap(renderer,UITheme::getCoverThumbPath(book.coverBmpPath,size),f.x+8,top,f.w-16,low-top-f.body-8)){drawn=true;break;}
       f.center(low-f.body,book.title.c_str(),UI_12_FONT_ID);}
       if(!drawn)f.center(cy,loc("ยังไม่มีปกหนังสือ","No book cover cached"));break;
     }
@@ -686,6 +692,12 @@ void renderStudio(GfxRenderer& renderer,calmDashboard::Preferences p,bool previe
       for(int i=0;i<8;++i)for(int j=0;j<9;++j)if(art[i][j]=='1')renderer.fillRect(cx-9*sz/2+j*sz,cy-4*sz+i*sz,sz,sz,true);
       f.center(cy+5*sz,loc("เพื่อนนักอ่าน","Reading buddy"),UI_12_FONT_ID);break;
     }
+    case S::Horizon:case S::Orbit:{
+      const int size=std::min({f.w-24,(low-top)-f.body-14,260});
+      if(size>=48){hybridArt::draw(renderer,p.sleepStyle==S::Horizon?0:1,cx-size/2,top+8,size);f.clock(clock,top+size+14,std::min(hero/2,std::max(0,low-top-size-18)));}
+      else f.clock(clock,cy-hero/2,hero);
+      break;
+    }
     case S::Photo:if(!studioBitmap(renderer,"/sleep/personal.bmp",f.x,top,f.w,low-top)){f.center(cy-f.line,loc("เพิ่มภาพ BMP ที่ SD Card","Add a BMP photo to SD Card"));f.center(cy+4,"/sleep/personal.bmp");}break;
     default:break;
   }
@@ -697,7 +709,7 @@ void renderStudio(GfxRenderer& renderer,calmDashboard::Preferences p,bool previe
 }
 } // namespace
 const char* sleepStyleName(personal::SleepStyle style){
-  const char* names[]={"Dashboard","Minimal Clock","Flip Clock","Analog Clock","Japanese Ink","Moonlight","Weather","Typography","Book Cover","Daily Calendar","Pixel Art","Personal Photo","Daily Content"};
+  const char* names[]={"Dashboard","Minimal Clock","Flip Clock","Analog Clock","Japanese Ink","Moonlight","Weather","Typography","Book Cover","Daily Calendar","Pixel Art","Personal Photo","Daily Content","Quiet Horizon","Paper Orbit"};
   const unsigned n=static_cast<unsigned>(style);return personal::validSleep(n)?names[n]:names[0];
 }
 const char* verseStyleName(personal::VerseStyle style){

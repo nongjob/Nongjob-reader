@@ -50,6 +50,14 @@ int main(){
     auto l=CoverLayout::make(w,h,24,18,40);assert(l.coverHeight>=0&&l.coverWidth<=w-24);
     if(l.coverHeight>0)assert(l.coverHeight+2*18+2*24+2*40+4*l.gap<=h);
   }
+  for(int order=0;order<6;++order)for(int mask=0;mask<8;++mask){
+    State p;p.personal=true;p.order=order;p.today=mask&1;p.daily=mask&2;p.games=mask&4;
+    assert(p.pageAt(0)==Books&&p.pageAt(1)==LibraryPage&&p.pageAt(p.pageCount()-1)==Tools);
+    int k=2;for(int v:optionalOrders[order])if(p.enabled(v))assert(p.pageAt(k++)==v);
+    for(int row=1;row<3;++row){int moved=moveOptionalUp(order,row);assert(moved>=0&&moved<6);assert(optionalOrders[moved][row-1]==optionalOrders[order][row]);}
+  }
+  State hidden;hidden.personal=true;hidden.page=Bible;hidden.daily=false;hidden.normalize();assert(hidden.page==Tools);
+  assert(validOrder(-1)==0&&validOrder(6)==0);
   assert(homeActions(true)==2&&homeActions(false)==1);
   for(int n=0;n<=6;++n){
     assert(libraryActions(n)==std::min(n,4)+3);
