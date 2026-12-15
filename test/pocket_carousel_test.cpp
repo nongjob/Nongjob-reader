@@ -19,8 +19,8 @@ int main(){
   s.stepPage(-1);assert(s.page==Tools);s.stepPage(1);assert(s.page==Books);
   s.quick=true;s.stepRow(-1,6);assert(s.row(6)==5);s.back();assert(!s.quick&&s.row(4)==1);
   s.back();assert(s.row(4)==0);s.stepRow(-1,4);assert(s.row(4)==3);
-  s.openChooser();assert(s.chooser&&!s.quick&&s.row(Count)==Books);
-  s.stepRow(-1,Count);assert(s.row(Count)==Tools);s.choosePage();assert(s.page==Tools&&!s.chooser);
+  s.openChooser();assert(s.chooser&&!s.quick&&s.row(Count-1)==Books);
+  s.stepRow(-1,Count-1);assert(s.row(Count-1)==Tools);s.choosePage();assert(s.page==Tools&&!s.chooser);
   s.openChooser();s.back();assert(s.page==Tools&&!s.chooser);
   s.openQuick();assert(s.quick&&!s.chooser&&s.row(6)==0);s.back();
   for(int available=1;available<=800;++available)for(int n=1;n<=10;++n)for(int selected=0;selected<n;++selected){
@@ -33,10 +33,23 @@ int main(){
   publicReady::applyProfile(prefs,publicReady::Profile::Bible);assert(prefs.valid()&&prefs.contentPack==personal::Pack::Bible&&prefs.has(calmDashboard::Verse));
   publicReady::applyProfile(prefs,publicReady::Profile::Reader);assert(prefs.carousel&&!prefs.today&&!prefs.games&&prefs.contentPack==personal::Pack::None);
   publicReady::applyProfile(prefs,publicReady::Profile::Full);assert(prefs.carousel&&prefs.games&&prefs.contentPack==personal::Pack::None);
-  State p;p.personal=true;assert(p.pageCount()==5&&p.pageAt(1)==Calendar&&p.pageAt(2)==Bible);
-  p.daily=false;p.games=false;assert(p.pageCount()==3&&p.pageAt(2)==Tools);
-  p.today=false;assert(p.pageCount()==2&&p.pageAt(1)==Tools);p.stepPage(1);assert(p.page==Tools);p.stepPage(1);assert(p.page==Books);p.today=true;
-  p.stepPage(-1);assert(p.page==Tools);p.openChooser();assert(p.row(p.pageCount())==2);p.stepRow(1,p.pageCount());p.choosePage();assert(p.page==Books);
+  // All eight optional-page combinations have a single stable order.
+  for(int mask=0;mask<8;++mask){
+    State p;p.personal=true;p.today=mask&1;p.daily=mask&2;p.games=mask&4;
+    assert(p.pageCount()==3+int(p.today)+int(p.daily)+int(p.games));
+    assert(p.pageAt(0)==Books&&p.pageAt(1)==LibraryPage&&p.pageAt(p.pageCount()-1)==Tools);
+    for(int i=0;i<p.pageCount();++i){assert(p.page==p.pageAt(i));p.direction(true,1,4);}
+    assert(p.page==Books);p.direction(true,-1,1);assert(p.page==Tools);
+    p.direction(false,1,10);assert(p.page==Tools&&p.row(10)==1);
+    p.openQuick();p.direction(true,1,8);assert(p.page==Tools&&p.row(8)==1);
+    p.back();assert(!p.quick&&p.row(10)==1);
+    p.openChooser();p.direction(false,1,p.pageCount());p.choosePage();assert(p.page==Books);
+    p.direction(true,1,1);assert(p.page==LibraryPage);p.back();assert(p.page==Books);
+  }
+  for(int w:{240,480,528})for(int h=100;h<=800;h+=10){
+    auto l=CoverLayout::make(w,h,24,18,40);assert(l.coverHeight>=0&&l.coverWidth<=w-24);
+    if(l.coverHeight>0)assert(l.coverHeight+3*18+2*24+40+6*l.gap<=h);
+  }
   std::string_view id,label;assert(personal::parseIndex("card-01|The Fool",id,label)&&id=="card-01");
   assert(!personal::parseIndex("../bad|Bad",id,label)&&!personal::parseIndex("a|b|c",id,label));
   assert(personal::validUtf8("ภาษาไทย / العربية",false));

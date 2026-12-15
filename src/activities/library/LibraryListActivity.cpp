@@ -861,7 +861,7 @@ void LibraryListActivity::handleBackAction() {
     nav.selected = 0;
     requestUpdate();
   } else {
-    onGoHome();
+    onGoHome(HomeMenuItem::LIBRARY);
   }
 }
 

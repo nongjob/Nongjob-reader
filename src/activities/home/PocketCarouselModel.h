@@ -2,18 +2,19 @@
 #include <array>
 #include <algorithm>
 namespace pocketCarousel {
-enum Page { Books, Bible, Calendar, Weather, Games, Tools, Count };
+enum Page { Books, Bible, Calendar, Weather, Games, Tools, LibraryPage, Count };
 struct State {
   int page=Books;
   std::array<int,Count> selected{};
   bool quick=false,chooser=false;
   int quickSelected=0,chooseSelected=0;
   bool personal=false,daily=true,games=true,today=true;
-  int pageCount()const{return personal?2+int(today)+int(daily)+int(games):Count;}
+  int pageCount()const{return personal?3+int(today)+int(daily)+int(games):Count-1;}
   int pageAt(int i)const{
-    if(!personal)return wrap(i,Count);
+    if(!personal)return wrap(i,Count-1);
     if(i<=0)return Books;
-    int n=1;
+    if(i==1)return LibraryPage;
+    int n=2;
     if(today){if(i==n)return Calendar;++n;}
     if(daily){if(i==n)return Bible;++n;}
     if(games&&i==n)return Games;
@@ -22,6 +23,9 @@ struct State {
   int pageIndex()const{for(int i=0;i<pageCount();++i)if(pageAt(i)==page)return i;return 0;}
   static constexpr int wrap(int n,int count){return count>0?(n%count+count)%count:0;}
   void stepPage(int direction){page=pageAt(wrap(pageIndex()+direction,pageCount()));}
+  // Side rocker moves pages; front arrows move the selection. In a modal,
+  // either pair navigates rows, never the underlying page.
+  void direction(bool side,int delta,int count){if(side&&!quick&&!chooser)stepPage(delta);else stepRow(delta,count);}
   void openChooser(){quick=false;chooser=true;chooseSelected=pageIndex();}
   void choosePage(){page=pageAt(wrap(chooseSelected,pageCount()));chooser=false;}
   void openQuick(){chooser=false;quick=true;quickSelected=0;}
@@ -31,6 +35,18 @@ struct State {
   }
   int row(int count)const{return std::clamp(chooser?chooseSelected:quick?quickSelected:selected[page],0,std::max(0,count-1));}
   void back(){if(chooser)chooser=false;else if(quick)quick=false;else{page=Books;selected[Books]=0;}}
+};
+// Cover-first layout with bounded geometry. Metadata and the one action are
+// reserved before allocating cover space, so no title or button is pushed off.
+struct CoverLayout {
+  int coverHeight=0,coverWidth=0,gap=0;
+  static constexpr CoverLayout make(int width,int available,int body,int small,int actionHeight){
+    if(width<=24||available<=0||body<=0||small<=0)return {};
+    const int gap=8;
+    const int reserve=3*small+2*body+actionHeight+6*gap;
+    const int h=std::min({400,std::max(0,available-reserve),(width-24)*3/2});
+    return {h,h*2/3,gap};
+  }
 };
 // Bounded viewport calculation: preserve at least one selectable row if
 // the viewport has room, and keep the selected item visible.
