@@ -1,3 +1,9 @@
+# Nongjob OS — Xteink Family Preview 02
+
+> X3, X4 and X4 Classic only. No X4 Pro. [Thai/English guide](docs/family-preview/FAMILY-PREVIEW.md) · [Family CI](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950) · [Feedback](https://github.com/nongjob/Nongjob-reader/pull/1). Source preview; X4/X4C pending validation. Original upstream README follows for attribution and build reference, not Nongjob supported-device scope.
+
+---
+
 # CrossPoint Reader
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)

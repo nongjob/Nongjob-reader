@@ -1,0 +1,68 @@
+name: Publish Nongjob Xteink Family Preview 02
+on:
+  push:
+    branches: [release/xteink-family-preview02]
+    paths:
+      - '.github/workflows/publish-family-preview02.yml'
+      - 'docs/family-preview/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nongjob-family-preview02
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'nongjob/Nongjob-reader' && github.ref == 'refs/heads/release/xteink-family-preview02'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_SHA: 9d5c421bc7b367c6197fbb8a13c94a1622adde70
+      BASE_RUN: '49536877821'
+      FAMILY_SHA: e481bbcae2a3a8f7d6ddd40408c7c5bc676d5a24
+      FAMILY_RUN: '49541903950'
+      TAG: nongjob-v2-family-preview02
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify exact X3 baseline and family source identity
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASE_RUN" > baseline.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FAMILY_RUN" > family.json
+          python3 - <<'PY'
+          import json, os
+          b=json.load(open("baseline.json"))
+          f=json.load(open("family.json"))
+          assert b["conclusion"]=="success" and b["head_sha"]==os.environ["BASE_SHA"] and b["run_number"]==94
+          assert f["head_sha"]==os.environ["FAMILY_SHA"] and f["run_number"]==97
+          # Source announcement only. Never attach a firmware binary.
+          PY
+      - name: Build original data-only starter
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 scripts/build_personal_content.py public-starter
+          (cd public-starter && sha256sum --check SHA256SUMS.txt)
+          test ! -e public-starter/content/quran
+          test ! -e public-starter/content/tipitaka
+          test ! -e public-starter/bible
+          test ! -e public-starter/firmware.bin
+          cp docs/family-preview/FAMILY-PREVIEW.md dist/FAMILY-PREVIEW.md
+          cp LICENSE public-starter/LICENSE
+          cp docs/family-preview/FAMILY-PREVIEW.md public-starter/FAMILY-PREVIEW.md
+          (cd public-starter && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt && zip -q -r ../dist/Nongjob-Universal-Starter-Preview02.zip .)
+          (cd dist && sha256sum FAMILY-PREVIEW.md Nongjob-Universal-Starter-Preview02.zip > SHA256SUMS.txt)
+      - name: Publish source and starter prerelease
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$TAG" dist/FAMILY-PREVIEW.md dist/Nongjob-Universal-Starter-Preview02.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$FAMILY_SHA" --prerelease \
+            --title 'Nongjob OS 2.0 — Xteink Family Preview 02 (X3 / X4 / X4C)' \
+            --notes-file docs/family-preview/RELEASE-NOTES.md
