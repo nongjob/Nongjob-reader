@@ -1,0 +1,35 @@
+{
+  "build": 97,
+  "source": "e481bbcae2a3a8f7d6ddd40408c7c5bc676d5a24",
+  "run": 49541903950,
+  "artifacts": [
+    {
+      "target": "x3-x4",
+      "name": "Nongjob-X3-X4-evaluation",
+      "id": 16880419137,
+      "sha256": "a55af670c7416aa3958602e1f46e6f535f50b5762ee4ab75aa4330c0f8a47638",
+      "file": "Nongjob-X3-X4.bin",
+      "report": "xteink-x3-x4-report.json",
+      "chip": 5,
+      "board": "x4"
+    },
+    {
+      "target": "x4c",
+      "name": "Nongjob-X4C-evaluation",
+      "id": 16882585179,
+      "sha256": "4c5d2d6e2e8847bb08eaf04a6c9b125d26c90f2d21e4e95e0ea2930791f06115",
+      "file": "Nongjob-X4C.bin",
+      "report": "xteink-x4c-report.json",
+      "chip": 9,
+      "board": "x4c"
+    },
+    {
+      "target": "x3-complete",
+      "name": "Nongjob-OS-V1.0-Complete-RC97",
+      "id": 16880893224,
+      "sha256": "f13bbf5d2847cc5ba6e37406c3d60108762bf2272aa6e7801d90700cc42eccaa"
+    }
+  ],
+  "expires": "2027-03-15T12:38:57Z",
+  "public_binary_clearance": false
+}

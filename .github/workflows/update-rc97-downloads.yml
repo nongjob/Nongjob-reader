@@ -1,0 +1,36 @@
+name: Verify and update RC97 family downloads
+on:
+  push:
+    branches: [release/xteink-family-preview02]
+    paths:
+      - '.github/workflows/update-rc97-downloads.yml'
+      - 'docs/family-preview/rc97-artifacts.json'
+      - 'scripts/verify_rc97_downloads.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  update:
+    if: github.repository == 'nongjob/Nongjob-reader' && github.ref == 'refs/heads/release/xteink-family-preview02'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: nongjob-v2-family-preview02
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify pinned CI archives and binary hashes
+        run: python3 scripts/verify_rc97_downloads.py
+      - name: Stage public documentation only
+        run: |
+          cp docs/family-preview/QUICK-START-RC97.md dist/
+          cp docs/family-preview/DISTRIBUTION-REVIEW.md dist/
+          (cd dist && sha256sum QUICK-START-RC97.md DISTRIBUTION-REVIEW.md RC97-VERIFICATION.json > RC97-DOC-SHA256SUMS.txt)
+      - name: Update existing family prerelease
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["isDraft"] and d["isPrerelease"]'
+          gh release upload "$TAG" dist/QUICK-START-RC97.md dist/DISTRIBUTION-REVIEW.md dist/RC97-VERIFICATION.json dist/RC97-DOC-SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file docs/family-preview/RELEASE-NOTES.md

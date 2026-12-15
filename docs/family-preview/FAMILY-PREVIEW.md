@@ -1,51 +1,40 @@
-# Nongjob OS 2.0 — Xteink Family Preview 02
+# Nongjob OS — RC97 Xteink Family | Download & setup
 
-**Community source preview / เปิดรับผู้ทดลอง · Not Stable**
+**Public beta recruitment · CI passed · hardware validation pending · X3, X4, X4 Classic only**
 
-Target family: Xteink X3, X4, X4 Classic (X4C) only. X4 Pro and other devices are excluded.
+## 1. เลือกรุ่นเครื่อง / Choose your model
 
-Nongjob OS is an independent community firmware fork based on CrossPoint Reader and upstream components. It is not an official Xteink release. Thanks to upstream contributors.
-
-## Status / สถานะ
-
-- X3: RC94 passed CI; physical testing remains necessary.
-- X4: shares the ESP32-C3 gh_release target with X3, but device testing is pending.
-- X4 Classic: separate ESP32-S3 x4c-gh_release target; compilation and device testing are pending at publication.
-- Family candidate source: e481bbcae2a3a8f7d6ddd40408c7c5bc676d5a24. See [Family CI #97](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950) for live results; reader regressions passed at publication. No claim that a successful build certifies device compatibility.
-- [Verified X3 RC94 evaluation artifacts](https://github.com/nongjob/Nongjob-reader/actions/runs/49536877821) are available for eligible X3 evaluators. GitHub sign-in may be needed; expire 15 March 2027.
-- No public firmware binary or full third-party Complete Pack is attached to this release. Unresolved corresponding-source and redistribution questions are documented in [licenses/README.md](https://github.com/nongjob/Nongjob-reader/blob/e481bbcae2a3a8f7d6ddd40408c7c5bc676d5a24/licenses/README.md).
-
-## Firmware / เฟิร์มแวร์
-
-| Model | Evaluation target | Status |
+| Model | Download for controlled evaluation | Status |
 |---|---|---|
-| X3 | Nongjob-X3-X4.bin (shared C3 target) | RC94 X3 evaluation available; family build pending |
-| X4 | Nongjob-X3-X4.bin (shared C3 target) | Hardware validation pending; no installation recommendation |
-| X4C | Nongjob-X4C.bin (separate S3 target) | Build and hardware validation pending; no installation recommendation |
-| X4 Pro | None | Out of scope |
+| Xteink X3 | [X3/X4 evaluation ZIP](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950/artifacts/16880419137) | CI passed; hardware checks still required |
+| Xteink X4 | [X3/X4 evaluation ZIP](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950/artifacts/16880419137) | Same C3 target; hardware checks pending |
+| Xteink X4 Classic (X4C) | [X4C evaluation ZIP](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950/artifacts/16882585179) | Separate S3 target; hardware checks pending |
+| X4 Pro / other devices | None | Out of scope |
 
-The names above are planned evaluation filenames, not public release downloads. Never cross-flash C3/S3 devices. No X4 Pro support. The current Complete RC94 bundle was prepared for X3 and is not an X4C installation package.
+These are GitHub Actions artifacts, not permanent public binary release assets. A GitHub account/sign-in may be required. If direct artifact links do not work, open [successful RC97 CI](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950) and scroll to Artifacts. Artifacts expire 15 March 2027. **Do not install X4/X4C before confirming model-specific update and recovery procedure with the maintainer.** Successful compilation is not proof of device compatibility.
 
-## Features / ฟีเจอร์
+## 2. ชุดข้อมูล / Content
 
-Reader-first Home with large current cover and two main actions; Library with four recent books, Files and Favorites; Thai/English reader and adjustable font sizes; optional daily bilingual Bible verse with licensed data, random/automatic verse, configurable sleep screens, themes, calendar, weather and lightweight games. RC94 has dedicated native Home and Library page layouts. Native carousel currently requires a button-driven portrait layout; legacy fallback remains on unsupported input/orientation. No claim of complete native UI or verified Arabic/Thai rendering on every device.
+- [Universal Starter Pack](https://github.com/nongjob/Nongjob-reader/releases/download/nongjob-v2-family-preview02/Nongjob-Universal-Starter-Preview02.zip): optional original Tarot reflections, mindfulness, custom sample, calculated Thai civil lunar calendar 2026–27; no firmware or external scripture translations. No sign-in expected for public release assets.
+- [Complete RC97 evaluation archive (X3 only)](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950/artifacts/16880893224): not an X4C install pack, not cleared for unrestricted redistribution. Do not redistribute as a public mirror. It contains third-party content with source-specific terms. Bible is separated in OPTIONAL-BIBLE-NONCOMMERCIAL. No complete Thai Tipitaka translation; Arabic display not yet certified. Keep source notices.
 
-## Public Starter Pack
+## 3. ก่อนติดตั้ง / Before installing
 
-The downloadable ZIP contains original Tarot reflections (78), mindfulness prompts, a custom sample and calculated Thai civil lunar dates for 2026–2027. No firmware, external scripture translations, fonts or dictionaries. It is a data-only pack intended for the family; validate on each device. Copy only content/ and calendar/ into the SD root, retaining SOURCE.txt, existing files and backup. Do not format the card.
+1. Confirm exact model on device, prior firmware, and a known working recovery path. Do not use the third-party unlocker on USB-locked devices with this fork. Do not cross-flash C3 and S3 files.
+2. Charge device and back up the entire SD card including hidden .crosspoint, books, reading positions, bookmarks and settings. Keep a known-good firmware.
+3. Download the correct evaluation ZIP, unzip it, and compare SHA256 of the binary with the included SHA256SUMS.txt. The public RC97-VERIFICATION.json also records the exact CI archive hash and firmware hash. Do not use a mismatched file.
+4. For an eligible X3 with the known compatible SD update flow only: copy the verified Nongjob-X3-X4.bin to SD root as firmware.bin; choose Tools > Settings > General > SD Firmware Update > firmware.bin. Never interrupt power. If the flow differs or the update rejects the image, stop. Do not guess a flash offset.
+5. X4/X4C: coordinate recovery and device-specific procedure in the feedback thread before installation. Do not assume the X3 menu or flashing method applies.
+6. Optional Starter Pack: extract and merge only content/ and calendar/ into the SD root. Preserve SOURCE.txt, existing Bible data, fonts, books and settings. Do not format.
+7. For eligible X3 Complete evaluation only: unpack outer Actions ZIP and inner Complete ZIP. Follow the included INSTALL-TH/EN instructions. Keep DOCUMENTS and checksums on your computer. Do not distribute the bundle to others without checking every content licence.
+8. If anything fails, stop and use the confirmed recovery method and known-good firmware, then restore SD backup as needed.
 
-The separate Complete evaluation archive contains third-party Bible, Quran and Pali data, with source-specific terms. It is not cleared for unrestricted redistribution; do not mirror or sell it. Thai KJV is subject to CC BY-NC-ND 4.0; no claim of complete Thai Tipitaka translation.
+Thai summary: เลือกไฟล์ให้ตรงรุ่น สำรอง SD ทั้งหมดรวม .crosspoint ตรวจ SHA256 และวิธีกู้คืนก่อนอัปเดต รุ่น X4/X4C ยังต้องยืนยันขั้นตอนกับผู้ดูแลก่อนลงจริง ห้ามใช้ Unlocker กับเครื่องที่ล็อก USB ห้าม Format การ์ด
 
-## วิธีทดลองอย่างปลอดภัย / Safe evaluation
+## 4. ส่งผลทดสอบ / Feedback
 
-For X3 evaluators with a confirmed recovery route only: charge device, back up the entire SD including hidden .crosspoint, keep known-good firmware, and follow the documented existing SD Firmware Update process with the correct X3 firmware.bin. Do not power off during flashing. Stop if the update option or recovery path is unclear. Do not use the third-party unlocker to flash this fork on a USB-locked device: permanent lock-in or bricking is possible. X4/X4C volunteers should register feedback before installing; wait for device-specific evaluation instructions and validation.
+[Community feedback thread](https://github.com/nongjob/Nongjob-reader/pull/1). Please report exact model, RC97 commit, previous firmware, language/theme, SD type (optional), steps, expected vs actual result, frequency, and UI suggestion. Redact personal data, Wi-Fi credentials and private books. Check Thai marks, page turns, cover brightness, button mapping, battery, sleep/wake and recovery.
 
-## Feedback / แจ้งบั๊กและข้อเสนอแนะ
+Source: [exact RC97](https://github.com/nongjob/Nongjob-reader/tree/e481bbcae2a3a8f7d6ddd40408c7c5bc676d5a24). Build: [CI #97](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950). Independent community fork; upstream CrossPoint and third-party credits retained. Not Stable.
 
-[Public feedback thread](https://github.com/nongjob/Nongjob-reader/pull/1) — leave a comment; do not merge. Issues/Discussions are disabled at publication.
-
-Please include model (X3/X4/X4C), build/commit, previous firmware, language/theme, input type, SD card type (optional), steps, expected/actual result, frequency, and suggestion. Test cover size/brightness, Thai marks, reading/resume, button remapping, night mode, sleep/wake, battery, SD errors and E-Ink ghosting. Redact private books, Wi-Fi credentials, serial numbers and personal data. Optional device health report: review /.crosspoint/nongjob-health.txt before sharing.
-
-## Build source / เครดิต
-
-Exact family source and upstream notices: https://github.com/nongjob/Nongjob-reader/tree/e481bbcae2a3a8f7d6ddd40408c7c5bc676d5a24. Original MIT license and third-party terms retained; combined executable includes GPLv3 components. See repository build instructions and source notices. Public source preview is not a hardware-certified or unrestricted binary release.
+Public binary release is not cleared by the existing CI. See [license review](https://github.com/nongjob/Nongjob-reader/blob/release/xteink-family-preview02/docs/family-preview/DISTRIBUTION-REVIEW.md).

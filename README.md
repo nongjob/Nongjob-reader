@@ -1,5 +1,7 @@
 # Nongjob OS — Xteink Family Preview 02
 
+> [RC97 downloads and quick-start](docs/family-preview/QUICK-START-RC97.md) — CI passed for both targets; device validation pending.
+>
 > X3, X4 and X4 Classic only. No X4 Pro. [Thai/English guide](docs/family-preview/FAMILY-PREVIEW.md) · [Family CI](https://github.com/nongjob/Nongjob-reader/actions/runs/49541903950) · [Feedback](https://github.com/nongjob/Nongjob-reader/pull/1). Source preview; X4/X4C pending validation. Original upstream README follows for attribution and build reference, not Nongjob supported-device scope.
 
 ---
