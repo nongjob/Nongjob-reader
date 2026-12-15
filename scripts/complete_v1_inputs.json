@@ -1,12 +1,12 @@
 {
-  "firmware_commit": "be556d615b46c5085377eaad95372983d3edf7ce",
-  "build": 78,
+  "firmware_commit": "96377b57d794aa3e134d0ea32b0356c5c00ebc52",
+  "build": 80,
   "artifacts": [
     {
       "key": "firmware",
-      "run": 49423336275,
-      "id": 16828045710,
-      "sha256": "544dfab6909e9e2bf21c3cdb2e9d70ee451d2e3370d0af5d7241d371527ccc9c",
+      "run": 49474264746,
+      "id": 16849941742,
+      "sha256": "17eb0a4d4867d98c7accce0ea66cdf384e4548e7effe3257e08df9d845f5e497",
       "manifest": false,
       "roots": [
         "firmware.bin"
@@ -14,9 +14,9 @@
     },
     {
       "key": "verification",
-      "run": 49423336275,
-      "id": 16827926012,
-      "sha256": "0b8b16b676c6412f51d49228c2697941f7cf5b48d2e2ff1db5243c8b042b75bf",
+      "run": 49474264746,
+      "id": 16850175608,
+      "sha256": "df62bd98d522e4c9b39f089efa735d44e4a9b7d4f43828f6e9b86ab10abf7d84",
       "manifest": false,
       "roots": []
     },

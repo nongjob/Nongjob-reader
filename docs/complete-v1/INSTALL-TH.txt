@@ -1,4 +1,4 @@
-NONGJOB OS V1.0 COMPLETE — RC Build #78 (Xteink X3)
+NONGJOB OS V1.0 COMPLETE — RC Build #80 (Xteink X3)
 รุ่นทดสอบก่อนเผยแพร่จริง ไม่ใช่ Stable ที่ผ่านการรับรองเครื่องจริง
 
 1. ชาร์จแบตเตอรี่และปิดเครื่อง สำรอง SD Card ทั้งหมด รวมไฟล์ซ่อน .crosspoint
@@ -7,7 +7,7 @@ NONGJOB OS V1.0 COMPLETE — RC Build #78 (Xteink X3)
 4. หากต้องการพระคัมภีร์ และยอมรับเงื่อนไขใช้ไม่เชิงพาณิชย์ ให้คัดลอกโฟลเดอร์ bible จาก OPTIONAL-BIBLE-NONCOMMERCIAL ไปหน้าแรก SD ด้วย เก็บ SOURCE.txt เดิมไว้
 5. ใส่ SD กลับ X3 เข้า Tools > Settings > General > SD Firmware Update เลือก firmware.bin และยืนยัน ห้ามปิดเครื่องระหว่างอัปเดต
 6. เมื่อติดตั้งเสร็จ เข้า Tools > Getting Started & Support ตั้งภาษา เขตเวลา และ Usage Profile
-7. เลือกชุดเนื้อหาใน Calm Settings > Daily Content Pack และเลือกหน้าพักจอใน Screensaver Studio
+7. เลือกชุดเนื้อหาใน Tools > Content Packs หรือ Daily > Change content pack และเลือกหน้าพักจอจาก Tools > Screensaver Studio โดยตรง
 8. พระไตรปิฎกบาลีอ่านจาก /content/tipitaka/library ผ่าน File Browser; Quran มีคำแปลไทยและอังกฤษใน /content/quran/library
 9. หากเครื่องมีปัญหา ส่งรายงานจาก Device Health (OK) ที่ /.crosspoint/nongjob-health.txt
 

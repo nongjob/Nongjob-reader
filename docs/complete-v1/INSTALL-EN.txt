@@ -1,11 +1,11 @@
-NONGJOB OS V1.0 COMPLETE — RC Build #78 (Xteink X3)
+NONGJOB OS V1.0 COMPLETE — RC Build #80 (Xteink X3)
 
 This is a test candidate, not a hardware-certified Stable release.
 1. Charge and power off the X3. Back up the entire SD card including hidden .crosspoint.
 2. Extract the single ZIP. Copy the CONTENTS of COPY-TO-SD to the SD root, merging folders. Do not format the card or delete existing books/settings.
 3. Optional: copy bible/ from OPTIONAL-BIBLE-NONCOMMERCIAL into the SD root only for permitted noncommercial use. Retain source notices.
 4. Insert the card. Tools > Settings > General > SD Firmware Update > firmware.bin. Confirm; never power off during flashing.
-5. Getting Started & Support: choose language, timezone and profile. Select optional packs in Calm Settings > Daily Content Pack.
+5. Getting Started & Support: choose language, timezone and profile. Select optional packs directly in Tools > Content Packs or Daily > Change content pack; choose sleep styles in Tools > Screensaver Studio.
 6. Pali EPUBs are in /content/tipitaka/library, Quran translations in /content/quran/library.
 7. Export a health report with Device Health > OK (/.crosspoint/nongjob-health.txt).
 8. Keep DOCUMENTS and SHA256SUMS.txt on your computer, not the SD card.

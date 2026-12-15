@@ -58,7 +58,7 @@ def put(source,dest,seen,relative):
 def assemble(cfg,archives,work,output,source_tree):
     if work.exists() or output.exists():raise ValueError("Refusing to overwrite output")
     work.mkdir()
-    package=work/"Nongjob-OS-V1.0-Complete-RC78"
+    package=work/f"Nongjob-OS-V1.0-Complete-RC{cfg['build']}"
     sd=package/"COPY-TO-SD";sd.mkdir(parents=True)
     optional=package/"OPTIONAL-BIBLE-NONCOMMERCIAL";optional.mkdir()
     docs=package/"DOCUMENTS";docs.mkdir()
